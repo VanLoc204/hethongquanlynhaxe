@@ -1129,11 +1129,12 @@ exports.updateJourneyStatus = async (req, res) => {
     if (action === 'cancel') {
       trip.journeyStatus = 'cancelled';
       if (!trip.journeyLogs) trip.journeyLogs = [];
+      const curStop = (trip.currentStopIndex >= 0 && stops[trip.currentStopIndex]) ? stops[trip.currentStopIndex] : (stops[0] || {});
       trip.journeyLogs.push({
         time: now,
-        location: stops[0]?.location || 'Bến xe xuất phát',
-        address: stops[0]?.address || 'Xuất bến',
-        desc: req.body.reason || 'Quản lý vận tải xác nhận hủy chuyến do quá giờ không xuất bến.'
+        location: curStop?.location || 'Bến xe xuất phát',
+        address: curStop?.address || 'Xuất bến',
+        desc: req.body.reason || 'Quản lý vận tải xác nhận hủy chuyến do quá giờ dự kiến.'
       });
       await trip.save();
       await trip.populate('routeId');
