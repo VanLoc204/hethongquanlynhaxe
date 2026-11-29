@@ -771,7 +771,7 @@ class TripService {
       baseArr = new Date(baseDep.getTime() + duration);
     }
 
-    // Tự động gán tổ lái chuyên trách của xe (nếu xe này đã có tài xế / phụ xe cố định)
+    // Tự động gán tổ lái chuyên trách của xe (nếu xe này đã có tài xế / phụ xe cố định và KHÔNG bị trùng lịch)
     let assignedDriver = tripData.driver;
     let assignedAssistant = tripData.assistant;
 
@@ -782,10 +782,27 @@ class TripService {
       });
       if (existingCrewTrip) {
         if (!assignedDriver?.phone && existingCrewTrip.driver?.phone) {
-          assignedDriver = existingCrewTrip.driver;
+          // Kiểm tra xem tài xế cố định có bị trùng lịch trong khung giờ này không
+          const isDriverBusy = await tripRepository.findOne({
+            'driver.phone': existingCrewTrip.driver.phone,
+            journeyStatus: { $ne: 'cancelled' },
+            departureTime: { $lt: baseArr },
+            arrivalTime: { $gt: baseDep }
+          });
+          if (!isDriverBusy) {
+            assignedDriver = existingCrewTrip.driver;
+          }
         }
         if (!assignedAssistant?.phone && existingCrewTrip.assistant?.phone) {
-          assignedAssistant = existingCrewTrip.assistant;
+          const isAssistantBusy = await tripRepository.findOne({
+            'assistant.phone': existingCrewTrip.assistant.phone,
+            journeyStatus: { $ne: 'cancelled' },
+            departureTime: { $lt: baseArr },
+            arrivalTime: { $gt: baseDep }
+          });
+          if (!isAssistantBusy) {
+            assignedAssistant = existingCrewTrip.assistant;
+          }
         }
       }
     }

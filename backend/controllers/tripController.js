@@ -913,42 +913,50 @@ exports.updateTrip = async (req, res) => {
     }
 
     const effectiveBusId = busId || currentTrip.busId;
+    const tripStart = departureTime ? parseTripDate(departureTime) : currentTrip.departureTime;
+    const tripEnd = arrivalTime ? parseTripDate(arrivalTime) : currentTrip.arrivalTime;
+
+    // Kiểm tra xung đột trùng lịch thời gian thực cho TẤT CẢ các trường hợp điều động
+    if (driver && driver.phone) {
+      const overlapTrip = await Trip.findOne({
+        _id: { $ne: id },
+        'driver.phone': driver.phone,
+        journeyStatus: { $ne: 'cancelled' },
+        departureTime: { $lt: tripEnd },
+        arrivalTime: { $gt: tripStart }
+      }).populate('routeId');
+
+      if (overlapTrip) {
+        const rName = overlapTrip.routeId ? `${overlapTrip.routeId.startPoint} - ${overlapTrip.routeId.endPoint}` : 'chuyến khác';
+        const tTime = new Date(overlapTrip.departureTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+        return res.status(400).json({
+          success: false,
+          message: `Tài xế ${driver.name || driver.phone} đang bận điều khiển tuyến "${rName}" lúc ${tTime} (bị trùng lịch chạy). Không thể phân công!`
+        });
+      }
+    }
+
+    if (assistant && assistant.phone) {
+      const overlapTrip = await Trip.findOne({
+        _id: { $ne: id },
+        'assistant.phone': assistant.phone,
+        journeyStatus: { $ne: 'cancelled' },
+        departureTime: { $lt: tripEnd },
+        arrivalTime: { $gt: tripStart }
+      }).populate('routeId');
+
+      if (overlapTrip) {
+        const rName = overlapTrip.routeId ? `${overlapTrip.routeId.startPoint} - ${overlapTrip.routeId.endPoint}` : 'chuyến khác';
+        const tTime = new Date(overlapTrip.departureTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+        return res.status(400).json({
+          success: false,
+          message: `Phụ xe ${assistant.name || assistant.phone} đang bận phục vụ tuyến "${rName}" lúc ${tTime} (bị trùng lịch chạy). Không thể phân công!`
+        });
+      }
+    }
 
     // Trường hợp 1: Điều động chạy thay / Tạm thời chỉ cho chuyến này (không thay thế các ngày tiếp theo)
     if (applyOnlyThisTrip) {
-      const tripStart = departureTime ? parseTripDate(departureTime) : currentTrip.departureTime;
-      const tripEnd = arrivalTime ? parseTripDate(arrivalTime) : currentTrip.arrivalTime;
-
-      if (driver && driver.phone) {
-        const overlapTrip = await Trip.findOne({
-          _id: { $ne: id },
-          'driver.phone': driver.phone,
-          departureTime: { $lt: tripEnd },
-          arrivalTime: { $gt: tripStart }
-        });
-        if (overlapTrip) {
-          return res.status(400).json({
-            success: false,
-            message: `Tài xế dự bị ${driver.name} đang bận chạy một chuyến khác trong khung giờ này.`
-          });
-        }
-      }
-
-      if (assistant && assistant.phone) {
-        const overlapTrip = await Trip.findOne({
-          _id: { $ne: id },
-          'assistant.phone': assistant.phone,
-          departureTime: { $lt: tripEnd },
-          arrivalTime: { $gt: tripStart }
-        });
-        if (overlapTrip) {
-          return res.status(400).json({
-            success: false,
-            message: `Phụ xe dự bị ${assistant.name} đang bận theo một chuyến khác trong khung giờ này.`
-          });
-        }
-      }
-
       if (driver) currentTrip.driver = driver;
       if (assistant) currentTrip.assistant = assistant;
       currentTrip.needsReplacement = false;

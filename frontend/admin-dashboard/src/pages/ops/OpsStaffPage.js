@@ -207,82 +207,97 @@ const OpsStaffPage = () => {
   }, [busStaffMap]);
 
   // Bộ lọc tài xế và phụ xe phù hợp với chuyến xe đang điều động
-  const { filteredDrivers, filteredAssistants, isFixedTeamBus, fixedTeamInfo, isRelieverMode } = useMemo(() => {
+  const { 
+    filteredDrivers, 
+    filteredAssistants, 
+    isFixedTeamBus, 
+    fixedTeamInfo, 
+    isRelieverMode,
+    fixedDriverConflict,
+    fixedAssistantConflict
+  } = useMemo(() => {
     if (!editingTrip) {
       return { 
         filteredDrivers: availableDrivers, 
         filteredAssistants: availableAssistants, 
         isFixedTeamBus: false, 
         fixedTeamInfo: null,
-        isRelieverMode: false
+        isRelieverMode: false,
+        fixedDriverConflict: null,
+        fixedAssistantConflict: null
       };
     }
+
+    const tripStart = new Date(editingTrip.departureTime);
+    const tripEnd = new Date(editingTrip.arrivalTime);
+
+    // 1. Quét tìm tất cả nhân sự đang bị trùng lịch với chuyến này
+    const busyDriverPhones = new Set();
+    const busyAssistantPhones = new Set();
+    const driverConflictMap = new Map();
+    const assistantConflictMap = new Map();
+
+    trips.forEach(t => {
+      if (String(t._id) === String(editingTrip._id)) return;
+      if (t.journeyStatus === 'cancelled') return;
+      const tStart = new Date(t.departureTime);
+      const tEnd = new Date(t.arrivalTime);
+      if (tripStart < tEnd && tripEnd > tStart) {
+        if (t.driver?.phone) {
+          busyDriverPhones.add(t.driver.phone);
+          driverConflictMap.set(t.driver.phone, t);
+        }
+        if (t.assistant?.phone) {
+          busyAssistantPhones.add(t.assistant.phone);
+          assistantConflictMap.set(t.assistant.phone, t);
+        }
+      }
+    });
 
     const bId = editingTrip.busId?._id ? String(editingTrip.busId._id) : (editingTrip.busId ? String(editingTrip.busId) : null);
     const bPlate = editingTrip.busId?.plateNumber;
     const fixedTeam = (bId && busStaffMap[bId]) || (bPlate && busStaffMap[bPlate]);
 
-    // Trường hợp A: Điều động người chạy thay tạm thời cho chuyến này
-    if (applyScope === 'single' || editingTrip.needsReplacement) {
-      const tripStart = new Date(editingTrip.departureTime);
-      const tripEnd = new Date(editingTrip.arrivalTime);
-
-      const busyDriverPhones = new Set();
-      const busyAssistantPhones = new Set();
-
-      trips.forEach(t => {
-        if (String(t._id) === String(editingTrip._id)) return;
-        const tStart = new Date(t.departureTime);
-        const tEnd = new Date(t.arrivalTime);
-        if (tripStart < tEnd && tripEnd > tStart) {
-          if (t.driver?.phone) busyDriverPhones.add(t.driver.phone);
-          if (t.assistant?.phone) busyAssistantPhones.add(t.assistant.phone);
-        }
-      });
-
-      // Lọc các nhân sự không bị trùng lịch chạy trong khung giờ này
-      const relieverDrivers = availableDrivers.filter(d => !busyDriverPhones.has(d.phone));
-      const relieverAssistants = availableAssistants.filter(a => !busyAssistantPhones.has(a.phone));
-
-      return {
-        filteredDrivers: relieverDrivers,
-        filteredAssistants: relieverAssistants,
-        isFixedTeamBus: false,
-        fixedTeamInfo: null,
-        isRelieverMode: true
-      };
-    }
-
-    // Trường hợp B: Điều động cố định (đồng bộ tất cả các tuần)
     const fixedDriver = fixedTeam?.driver?.phone
       ? (availableDrivers.find(d => d.phone === fixedTeam.driver.phone) || fixedTeam.driver)
       : null;
-    const otherFreeDrivers = availableDrivers.filter(
-      d => (!assignedDriverPhones.has(d.phone) || (fixedDriver && d.phone === fixedDriver.phone))
-    );
-    // Danh sách tài xế: ưu tiên tài xế cố định lên đầu, sau đó là các tài xế tự do
-    const driverList = fixedDriver 
-      ? [fixedDriver, ...otherFreeDrivers.filter(d => d.phone !== fixedDriver.phone)]
-      : otherFreeDrivers;
+    const fixedDriverConflict = fixedDriver && busyDriverPhones.has(fixedDriver.phone) 
+      ? driverConflictMap.get(fixedDriver.phone) 
+      : null;
 
     const fixedAssistant = fixedTeam?.assistant?.phone
       ? (availableAssistants.find(a => a.phone === fixedTeam.assistant.phone) || fixedTeam.assistant)
       : null;
-    const otherFreeAssistants = availableAssistants.filter(
-      a => (!assignedAssistantPhones.has(a.phone) || (fixedAssistant && a.phone === fixedAssistant.phone))
-    );
-    const assistantList = fixedAssistant
-      ? [fixedAssistant, ...otherFreeAssistants.filter(a => a.phone !== fixedAssistant.phone)]
-      : otherFreeAssistants;
+    const fixedAssistantConflict = fixedAssistant && busyAssistantPhones.has(fixedAssistant.phone)
+      ? assistantConflictMap.get(fixedAssistant.phone)
+      : null;
+
+    // 2. Chỉ lọc các tài xế và phụ xe KHÔNG BỊ TRÙNG LỊCH CHẠY trong khung giờ này
+    const nonConflictingDrivers = availableDrivers.filter(d => !busyDriverPhones.has(d.phone));
+    const nonConflictingAssistants = availableAssistants.filter(a => !busyAssistantPhones.has(a.phone));
+
+    // 3. Sắp xếp danh sách:
+    // Nếu tài xế tổ lái rảnh (không trùng lịch) thì đưa lên đầu
+    let finalDrivers = [...nonConflictingDrivers];
+    if (fixedDriver && !fixedDriverConflict) {
+      finalDrivers = [fixedDriver, ...nonConflictingDrivers.filter(d => d.phone !== fixedDriver.phone)];
+    }
+
+    let finalAssistants = [...nonConflictingAssistants];
+    if (fixedAssistant && !fixedAssistantConflict) {
+      finalAssistants = [fixedAssistant, ...nonConflictingAssistants.filter(a => a.phone !== fixedAssistant.phone)];
+    }
 
     return {
-      filteredDrivers: driverList.length > 0 ? driverList : availableDrivers,
-      filteredAssistants: assistantList.length > 0 ? assistantList : availableAssistants,
+      filteredDrivers: finalDrivers,
+      filteredAssistants: finalAssistants,
       isFixedTeamBus: Boolean(fixedTeam && fixedTeam.driver?.phone),
       fixedTeamInfo: fixedTeam,
-      isRelieverMode: false
+      isRelieverMode: applyScope === 'single' || editingTrip.needsReplacement,
+      fixedDriverConflict,
+      fixedAssistantConflict
     };
-  }, [editingTrip, availableDrivers, availableAssistants, busStaffMap, assignedDriverPhones, assignedAssistantPhones, applyScope, trips]);
+  }, [editingTrip, availableDrivers, availableAssistants, busStaffMap, applyScope, trips]);
 
   const handleOpenEdit = (trip) => {
     setEditingTrip(trip);
@@ -296,11 +311,29 @@ const OpsStaffPage = () => {
     const bPlate = trip.busId?.plateNumber;
     const fixedTeam = (bId && busStaffMap[bId]) || (bPlate && busStaffMap[bPlate]);
 
-    const initialDriverPhone = trip.driver?.phone || (fixedTeam?.driver?.phone || '');
-    const initialAssistantPhone = trip.assistant?.phone || (fixedTeam?.assistant?.phone || '');
+    const tripStart = new Date(trip.departureTime);
+    const tripEnd = new Date(trip.arrivalTime);
 
-    setSelectedDriverPhone(initialDriverPhone);
-    setSelectedAssistantPhone(initialAssistantPhone);
+    // Kiểm tra xem số điện thoại có bị trùng lịch chuyến khác không
+    const isPhoneBusy = (phone, role = 'driver') => {
+      if (!phone) return false;
+      return trips.some(t => {
+        if (String(t._id) === String(trip._id)) return false;
+        if (t.journeyStatus === 'cancelled') return false;
+        const targetPhone = role === 'driver' ? t.driver?.phone : t.assistant?.phone;
+        if (targetPhone !== phone) return false;
+        const tStart = new Date(t.departureTime);
+        const tEnd = new Date(t.arrivalTime);
+        return tripStart < tEnd && tripEnd > tStart;
+      });
+    };
+
+    const curDriverPhone = trip.driver?.phone || (fixedTeam?.driver?.phone || '');
+    const curAssistantPhone = trip.assistant?.phone || (fixedTeam?.assistant?.phone || '');
+
+    // Nếu tài xế hiện tại / tổ lái đang bị trùng lịch thì không chọn sẵn, để người dùng chọn người rảnh
+    setSelectedDriverPhone(isPhoneBusy(curDriverPhone, 'driver') ? '' : curDriverPhone);
+    setSelectedAssistantPhone(isPhoneBusy(curAssistantPhone, 'assistant') ? '' : curAssistantPhone);
   };
 
   const handleSaveAssignment = async (e) => {
@@ -348,44 +381,48 @@ const OpsStaffPage = () => {
       return;
     }
 
-    // 5. Bắt lỗi: Kiểm tra xung đột thời gian thực trên giao diện
-    if (applyScope === 'single') {
-      // Chế độ chạy thay: Kiểm tra xem tài xế/phụ xe có bị trùng lịch với chuyến nào khác không
-      const conflictDriverTrip = trips.find(t => {
+    // 5. Bắt lỗi: Kiểm tra trùng lịch chạy thời gian thực cho TẤT CẢ các chế độ điều động
+    const conflictDriverTrip = trips.find(t => {
+      if (String(t._id) === String(editingTrip._id)) return false;
+      if (t.journeyStatus === 'cancelled') return false;
+      if (t.driver?.phone !== driverObj.phone) return false;
+      const tStart = new Date(t.departureTime);
+      const tEnd = new Date(t.arrivalTime);
+      return tripStart < tEnd && tripEnd > tStart;
+    });
+
+    if (conflictDriverTrip) {
+      const routeName = conflictDriverTrip.routeId 
+        ? `${conflictDriverTrip.routeId.startPoint} → ${conflictDriverTrip.routeId.endPoint}` 
+        : 'chuyến khác';
+      const conflictDep = new Date(conflictDriverTrip.departureTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+      const conflictArr = new Date(conflictDriverTrip.arrivalTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+      showToast(`Tài xế ${driverObj.name} đang bận điều khiển tuyến "${routeName}" (${conflictDep} - ${conflictArr}) bị trùng lịch. Không thể điều động!`, 'error');
+      return;
+    }
+
+    if (assistantObj.phone) {
+      const conflictAssistantTrip = trips.find(t => {
         if (String(t._id) === String(editingTrip._id)) return false;
-        if (t.driver?.phone !== driverObj.phone) return false;
+        if (t.journeyStatus === 'cancelled') return false;
+        if (t.assistant?.phone !== assistantObj.phone) return false;
         const tStart = new Date(t.departureTime);
         const tEnd = new Date(t.arrivalTime);
         return tripStart < tEnd && tripEnd > tStart;
       });
 
-      if (conflictDriverTrip) {
-        const routeName = conflictDriverTrip.routeId 
-          ? `${conflictDriverTrip.routeId.startPoint} → ${conflictDriverTrip.routeId.endPoint}` 
+      if (conflictAssistantTrip) {
+        const routeName = conflictAssistantTrip.routeId 
+          ? `${conflictAssistantTrip.routeId.startPoint} → ${conflictAssistantTrip.routeId.endPoint}` 
           : 'chuyến khác';
-        const conflictTime = new Date(conflictDriverTrip.departureTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-        showToast(`Tài xế ${driverObj.name} đang bận điều khiển tuyến ${routeName} (khởi hành ${conflictTime}) trong khung giờ này.`, 'error');
+        const conflictDep = new Date(conflictAssistantTrip.departureTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+        const conflictArr = new Date(conflictAssistantTrip.arrivalTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+        showToast(`Phụ xe ${assistantObj.name} đang bận phục vụ tuyến "${routeName}" (${conflictDep} - ${conflictArr}) bị trùng lịch. Không thể điều động!`, 'error');
         return;
       }
+    }
 
-      if (assistantObj.phone) {
-        const conflictAssistantTrip = trips.find(t => {
-          if (String(t._id) === String(editingTrip._id)) return false;
-          if (t.assistant?.phone !== assistantObj.phone) return false;
-          const tStart = new Date(t.departureTime);
-          const tEnd = new Date(t.arrivalTime);
-          return tripStart < tEnd && tripEnd > tStart;
-        });
-
-        if (conflictAssistantTrip) {
-          const routeName = conflictAssistantTrip.routeId 
-            ? `${conflictAssistantTrip.routeId.startPoint} → ${conflictAssistantTrip.routeId.endPoint}` 
-            : 'chuyến khác';
-          showToast(`Phụ xe ${assistantObj.name} đang bận theo tuyến ${routeName} trong khung giờ này.`, 'error');
-          return;
-        }
-      }
-    } else {
+    if (applyScope === 'all') {
       // Chế độ cố định: Kiểm tra tài xế hoặc phụ xe đã gắn với xe chuyên trách khác chưa
       const curBusId = editingTrip.busId?._id ? String(editingTrip.busId._id) : (editingTrip.busId ? String(editingTrip.busId) : null);
       
@@ -1083,6 +1120,23 @@ const OpsStaffPage = () => {
                 }}>
                   <strong>Cần bố trí người chạy thay:</strong> {editingTrip.replacementReason || 'Tài xế/Phụ xe nghỉ phép'}. Hệ thống đã tự động lọc danh sách nhân sự dự bị phù hợp và không trùng lịch chạy.
                 </div>
+              ) : fixedDriverConflict ? (
+                <div style={{
+                  backgroundColor: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  borderRadius: '8px',
+                  padding: '10px 14px',
+                  marginBottom: '16px',
+                  fontSize: '0.82rem',
+                  color: '#b91c1c',
+                  lineHeight: '1.4'
+                }}>
+                  ⚠️ <strong>Cảnh báo trùng lịch:</strong> Tài xế tổ lái <strong>{fixedTeamInfo?.driver?.name}</strong> đang bận điều khiển tuyến{' '}
+                  <strong>{fixedDriverConflict.routeId ? `${fixedDriverConflict.routeId.startPoint} → ${fixedDriverConflict.routeId.endPoint}` : 'chuyến khác'}</strong>{' '}
+                  ({new Date(fixedDriverConflict.departureTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} - {new Date(fixedDriverConflict.arrivalTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}).
+                  <br />
+                  👉 Hệ thống đã <strong>tự động lọc chỉ hiển thị các tài xế không trùng lịch</strong> bên dưới để bạn lựa chọn.
+                </div>
               ) : isFixedTeamBus && applyScope === 'all' ? (
                 <div style={{
                   backgroundColor: '#eff6ff',
@@ -1094,7 +1148,7 @@ const OpsStaffPage = () => {
                   color: '#1e40af',
                   lineHeight: '1.4'
                 }}>
-                  <strong>Xe chuyên trách có tổ lái cố định:</strong> Phương tiện <strong>{editingTrip.busId?.plateNumber}</strong> gắn với 1 tổ lái cố định. Danh sách điều động chỉ hiển thị tài xế và phụ xe chuyên trách của xe này.
+                  <strong>Xe chuyên trách có tổ lái cố định:</strong> Phương tiện <strong>{editingTrip.busId?.plateNumber}</strong> gắn với 1 tổ lái cố định. Danh sách điều động ưu tiên hiển thị tài xế và phụ xe chuyên trách của xe này.
                 </div>
               ) : (
                 <div style={{
@@ -1107,7 +1161,7 @@ const OpsStaffPage = () => {
                   color: '#92400e',
                   lineHeight: '1.4'
                 }}>
-                  <strong>Xe chưa có đội ngũ cố định:</strong> Phương tiện <strong>{editingTrip.busId?.plateNumber}</strong> là xe mới/tự do. Hệ thống chỉ hiển thị nhân sự tự do sẵn sàng nhận xe.
+                  <strong>Xe chưa có đội ngũ cố định:</strong> Phương tiện <strong>{editingTrip.busId?.plateNumber}</strong> là xe mới/tự do. Hệ thống chỉ hiển thị nhân sự sẵn sàng nhận xe và không trùng lịch.
                 </div>
               )}
 
@@ -1144,7 +1198,7 @@ const OpsStaffPage = () => {
                 <label className="form-label">Chọn tài xế chính *</label>
                 {filteredDrivers.length === 0 ? (
                   <p style={{ color: '#ef4444', fontSize: '0.85rem', fontStyle: 'italic', margin: '4px 0 0 0' }}>
-                    Không có tài xế dự bị khả dụng trong khung giờ này.
+                    Không có tài xế nào rảnh trong khung giờ này (tất cả tài xế đều đang có lịch chạy).
                   </p>
                 ) : (
                   <select 
@@ -1152,10 +1206,10 @@ const OpsStaffPage = () => {
                     value={selectedDriverPhone}
                     onChange={(e) => setSelectedDriverPhone(e.target.value)}
                   >
-                    <option value="">-- Vui lòng chọn tài xế chính * --</option>
+                    <option value="">-- Vui lòng chọn tài xế (Chỉ hiện người không trùng lịch) * --</option>
                     {filteredDrivers.map((driver, idx) => (
                       <option key={idx} value={driver.phone}>
-                        {driver.name} ({driver.phone}) {fixedTeamInfo?.driver?.phone === driver.phone ? `[Tổ lái xe ${editingTrip.busId?.plateNumber}]` : isRelieverMode ? '[Dự bị khả dụng]' : '[Sẵn sàng]'}
+                        {driver.name} ({driver.phone}) {fixedTeamInfo?.driver?.phone === driver.phone ? `[Tổ lái xe ${editingTrip.busId?.plateNumber}]` : '[Sẵn sàng - Không trùng lịch]'}
                       </option>
                     ))}
                   </select>
@@ -1166,7 +1220,7 @@ const OpsStaffPage = () => {
                 <label className="form-label">Chọn phụ xe (tùy chọn)</label>
                 {filteredAssistants.length === 0 ? (
                   <p style={{ color: '#64748b', fontSize: '0.85rem', fontStyle: 'italic', margin: '4px 0 0 0' }}>
-                    Không có phụ xe khả dụng trong khung giờ này.
+                    Không có phụ xe nào rảnh trong khung giờ này.
                   </p>
                 ) : (
                   <select 
@@ -1177,7 +1231,7 @@ const OpsStaffPage = () => {
                     <option value="">-- Không phân công phụ xe --</option>
                     {filteredAssistants.map((assistant, idx) => (
                       <option key={idx} value={assistant.phone}>
-                        {assistant.name} ({assistant.phone}) {fixedTeamInfo?.assistant?.phone === assistant.phone ? `[Tổ lái xe ${editingTrip.busId?.plateNumber}]` : isRelieverMode ? '[Dự bị khả dụng]' : '[Sẵn sàng]'}
+                        {assistant.name} ({assistant.phone}) {fixedTeamInfo?.assistant?.phone === assistant.phone ? `[Tổ lái xe ${editingTrip.busId?.plateNumber}]` : '[Sẵn sàng - Không trùng lịch]'}
                       </option>
                     ))}
                   </select>
