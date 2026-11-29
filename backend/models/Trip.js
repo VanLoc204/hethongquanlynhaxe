@@ -47,6 +47,16 @@ const tripSchema = new mongoose.Schema(
         type: String // List of seat codes booked, e.g. ["A1", "A3"]
       }
     ],
+    recurringId: {
+      type: String,
+      default: null,
+      index: true
+    },
+    isRecurring: {
+      type: Boolean,
+      default: false,
+      index: true
+    },
     driverId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
