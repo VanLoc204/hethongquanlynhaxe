@@ -27,11 +27,14 @@ const OpsTrackingPage = () => {
   const handleCancelOverdueTrip = async (trip) => {
     const plate = trip.busId?.plateNumber || 'phương tiện';
     const route = trip.routeId ? `${trip.routeId.startPoint} - ${trip.routeId.endPoint}` : 'chuyến xe';
-    const confirmMsg = `Bạn có chắc chắn muốn xác nhận HỦY chuyến xe "${route}" (Xe ${plate}) do đã quá giờ đến nơi mà chưa xuất bến?`;
+    const isMoving = trip.journeyStatus === 'in_transit' || trip.journeyStatus === 'in_progress';
+    const confirmMsg = isMoving
+      ? `Bạn có chắc chắn muốn xác nhận HỦY chuyến xe đang di chuyển "${route}" (Xe ${plate}) do đã quá giờ dự kiến?`
+      : `Bạn có chắc chắn muốn xác nhận HỦY chuyến xe "${route}" (Xe ${plate}) do đã quá giờ đến nơi mà chưa xuất bến?`;
     if (!window.confirm(confirmMsg)) return;
 
     // Cập nhật lạc quan (Optimistic Update) tức thì trong 0ms:
-    setAllTrips(prev => prev.map(t => t._id === trip._id ? { ...t, status: 'cancelled' } : t));
+    setAllTrips(prev => prev.map(t => t._id === trip._id ? { ...t, journeyStatus: 'cancelled', status: 'cancelled' } : t));
     showToast('Đã hủy chuyến xe thành công.');
 
     try {
@@ -43,7 +46,9 @@ const OpsTrackingPage = () => {
         },
         body: JSON.stringify({
           action: 'cancel',
-          reason: 'Quản lý vận tải xác nhận hủy chuyến do quá giờ đến nơi mà chưa xuất bến.'
+          reason: isMoving
+            ? 'Quản lý vận tải xác nhận hủy chuyến do đã quá giờ dự kiến trên hành trình.'
+            : 'Quản lý vận tải xác nhận hủy chuyến do quá giờ đến nơi mà chưa xuất bến.'
         })
       });
       const data = await res.json();
@@ -62,7 +67,10 @@ const OpsTrackingPage = () => {
   const handleCompleteOverdueTrip = async (trip) => {
     const plate = trip.busId?.plateNumber || 'phương tiện';
     const route = trip.routeId ? `${trip.routeId.startPoint} - ${trip.routeId.endPoint}` : 'chuyến xe';
-    const confirmMsg = `Bạn có chắc chắn muốn xác nhận chuyến xe "${route}" (Xe ${plate}) ĐÃ HOÀN THÀNH ngoài thực tế?`;
+    const isMoving = trip.journeyStatus === 'in_transit' || trip.journeyStatus === 'in_progress';
+    const confirmMsg = isMoving
+      ? `Bạn có chắc chắn muốn xác nhận chuyến xe đang di chuyển "${route}" (Xe ${plate}) ĐÃ ĐẾN NƠI & HOÀN THÀNH ngoài thực tế?`
+      : `Bạn có chắc chắn muốn xác nhận chuyến xe "${route}" (Xe ${plate}) ĐÃ HOÀN THÀNH ngoài thực tế?`;
     if (!window.confirm(confirmMsg)) return;
 
     // Cập nhật lạc quan (Optimistic Update) tức thì trong 0ms:
@@ -80,7 +88,9 @@ const OpsTrackingPage = () => {
           action: 'complete',
           bypassTime: true,
           overrideByManager: true,
-          desc: 'Quản lý vận tải xác nhận xe đã hoàn thành hành trình ngoài thực tế.'
+          desc: isMoving
+            ? 'Quản lý vận tải xác nhận xe đã đến bến cuối an toàn ngoài thực tế (đã quá giờ dự kiến).'
+            : 'Quản lý vận tải xác nhận xe đã hoàn thành hành trình ngoài thực tế.'
         })
       });
       const data = await res.json();
@@ -1121,7 +1131,7 @@ const OpsTrackingPage = () => {
                 const arrTime = arr.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
                 const stopsCount = (trip.pickupPoints?.length || 0) + (trip.dropoffPoints?.length || 0);
                 const statusBadge = getStatusBadge(trip.journeyStatus);
-                const isOverdueScheduled = trip.journeyStatus === 'scheduled' && new Date(trip.arrivalTime) < new Date();
+                const isOverdue = (trip.journeyStatus === 'scheduled' || trip.journeyStatus === 'in_transit' || trip.journeyStatus === 'in_progress') && new Date(trip.arrivalTime) < new Date();
 
                 return (
                   <div
@@ -1168,7 +1178,7 @@ const OpsTrackingPage = () => {
                       Tài xế: <strong style={{ color: '#334155' }}>{trip.driver?.name || 'Trần Minh Tâm'}</strong>
                     </div>
 
-                    {isOverdueScheduled && (
+                    {isOverdue && (
                       <div
                         onClick={(e) => e.stopPropagation()}
                         style={{
