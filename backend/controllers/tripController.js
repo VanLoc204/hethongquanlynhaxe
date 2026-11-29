@@ -8,6 +8,19 @@ const geminiService = require('../services/geminiService');
 const redisGpsService = require('../services/redisGpsService');
 const geocodingService = require('../services/geocodingService');
 
+const parseTripDate = (val) => {
+  if (!val) return val;
+  if (val instanceof Date) return val;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (trimmed.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(trimmed)) {
+      return new Date(trimmed);
+    }
+    return new Date(trimmed.replace(' ', 'T') + '+07:00');
+  }
+  return new Date(val);
+};
+
 // @desc    Search trips by origin, destination and date (flexible: by date, from, or to)
 // @route   GET /api/trips/search
 // @access  Public
@@ -847,8 +860,10 @@ exports.createTrip = async (req, res) => {
       });
     }
 
-    const depTime = new Date(departureTime).getTime();
-    const arrTime = new Date(arrivalTime).getTime();
+    const parsedDep = parseTripDate(departureTime);
+    const parsedArr = parseTripDate(arrivalTime);
+    const depTime = parsedDep.getTime();
+    const arrTime = parsedArr.getTime();
     if (isNaN(depTime) || isNaN(arrTime)) {
       return res.status(400).json({
         success: false,
@@ -862,7 +877,7 @@ exports.createTrip = async (req, res) => {
       });
     }
 
-    const trip = await tripService.createTrip({ routeId, busId, departureTime, arrivalTime, pickupPoints, dropoffPoints, policy, repeatWeekly });
+    const trip = await tripService.createTrip({ routeId, busId, departureTime: parsedDep, arrivalTime: parsedArr, pickupPoints, dropoffPoints, policy, repeatWeekly });
 
     res.status(201).json({
       success: true,
@@ -901,8 +916,8 @@ exports.updateTrip = async (req, res) => {
 
     // Trường hợp 1: Điều động chạy thay / Tạm thời chỉ cho chuyến này (không thay thế các ngày tiếp theo)
     if (applyOnlyThisTrip) {
-      const tripStart = departureTime ? new Date(departureTime) : currentTrip.departureTime;
-      const tripEnd = arrivalTime ? new Date(arrivalTime) : currentTrip.arrivalTime;
+      const tripStart = departureTime ? parseTripDate(departureTime) : currentTrip.departureTime;
+      const tripEnd = arrivalTime ? parseTripDate(arrivalTime) : currentTrip.arrivalTime;
 
       if (driver && driver.phone) {
         const overlapTrip = await Trip.findOne({

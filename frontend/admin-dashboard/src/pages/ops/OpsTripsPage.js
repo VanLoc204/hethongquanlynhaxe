@@ -285,9 +285,9 @@ const OpsTripsPage = () => {
   const formatDatetimeForInput = (isoString) => {
     if (!isoString) return '';
     const date = new Date(isoString);
-    const tzoffset = date.getTimezoneOffset() * 60000; // offset in milliseconds
-    const localISOTime = (new Date(date.getTime() - tzoffset)).toISOString().slice(0, 16);
-    return localISOTime;
+    if (isNaN(date.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   };
 
   const handleRouteChange = (newRouteId) => {
@@ -543,11 +543,17 @@ const OpsTripsPage = () => {
         || (selectedRoute ? `Bến xe ${selectedRoute.endPoint}` : `Điểm trả ${idx + 1}`)
     }));
 
+    const toUtcIsoString = (val) => {
+      if (!val) return '';
+      const d = new Date(val);
+      return isNaN(d.getTime()) ? val : d.toISOString();
+    };
+
     const payload = {
       routeId,
       busId,
-      departureTime,
-      arrivalTime,
+      departureTime: toUtcIsoString(departureTime),
+      arrivalTime: toUtcIsoString(arrivalTime),
       price: Number(price),
       pickupPoints: sanitizedPickups,
       dropoffPoints: sanitizedDropoffs,

@@ -9,6 +9,19 @@ const maintenanceRepository = require('../repositories/maintenanceRepository');
 const { sendShipmentInvoiceEmail } = require('./emailService');
 const redisGpsService = require('./redisGpsService');
 
+const parseTripDate = (val) => {
+  if (!val) return val;
+  if (val instanceof Date) return val;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (trimmed.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(trimmed)) {
+      return new Date(trimmed);
+    }
+    return new Date(trimmed.replace(' ', 'T') + '+07:00');
+  }
+  return new Date(val);
+};
+
 class TripService {
   async applyPricingRules(tripObj, cachedRules = null) {
     if (!tripObj) return tripObj;
@@ -645,8 +658,8 @@ class TripService {
       throw new Error(`Chưa thiết lập giá vé cho tuyến đường này với loại xe "${bus.type}". Vui lòng liên hệ Quản lý thiết lập giá vé trước.`);
     }
 
-    const baseDep = new Date(departureTime);
-    let baseArr = new Date(arrivalTime);
+    const baseDep = parseTripDate(departureTime);
+    let baseArr = parseTripDate(arrivalTime);
 
     if (isNaN(baseDep.getTime()) || isNaN(baseArr.getTime())) {
       throw new Error('Thời gian khởi hành và thời gian đến không hợp lệ.');
@@ -673,7 +686,7 @@ class TripService {
 
     if ((finalPickups.length <= 1 || finalDropoffs.length <= 1) && route) {
       if (route.stops && route.stops.length > 0) {
-        const depDate = new Date(departureTime);
+        const depDate = baseDep;
         const depVNHours = (depDate.getUTCHours() + 7) % 24;
         const depVNMinutes = depDate.getUTCMinutes();
         const depTotalMin = depVNHours * 60 + depVNMinutes;
@@ -867,8 +880,8 @@ class TripService {
 
     if (routeId) trip.routeId = routeId;
     if (busId) trip.busId = busId;
-    if (departureTime) trip.departureTime = new Date(departureTime);
-    if (arrivalTime) trip.arrivalTime = new Date(arrivalTime);
+    if (departureTime) trip.departureTime = parseTripDate(departureTime);
+    if (arrivalTime) trip.arrivalTime = parseTripDate(arrivalTime);
     if (pickupPoints) trip.pickupPoints = pickupPoints;
     if (dropoffPoints) trip.dropoffPoints = dropoffPoints;
     if (policy) trip.policy = policy;
