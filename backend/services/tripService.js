@@ -790,15 +790,18 @@ class TripService {
       policy: policy || {
         cancellation: 'Yêu cầu hủy vé trước 24 giờ so với giờ khởi hành để được hoàn 100% tiền vé. Hủy vé trong vòng 24 giờ không được hoàn tiền.',
         luggage: 'Hành khách được mang theo tối đa 20kg hành lý ký gửi miễn phí. Không mang động vật nuôi hoặc các chất cấm lên xe.'
-      }
+      },
+      isRecurring: Boolean(tripData.repeatWeekly),
+      recurringId: tripData.repeatWeekly ? `REC_${Date.now()}_${Math.random().toString(36).substring(2, 7)}` : null
     });
 
-    // Tự động lặp lại hàng tuần (mặc định lặp cho các tuần tiếp theo đến hết 31/12/2026)
-    if (tripData.repeatWeekly !== false) {
-      const maxEndDate = new Date('2026-12-31T23:59:59.999+07:00');
+    // CHỈ lặp lại hàng tuần khi người dùng chủ động chọn repeatWeekly === true
+    if (tripData.repeatWeekly === true) {
+      const recurringId = trip.recurringId;
+      const maxWeeks = 8; // Sinh trước 8 tuần tiếp theo (2 tháng)
       let nextDep = new Date(baseDep.getTime() + 7 * 24 * 3600 * 1000);
 
-      while (nextDep <= maxEndDate) {
+      for (let week = 1; week <= maxWeeks; week++) {
         const nextArr = new Date(nextDep.getTime() + duration);
         const exists = await tripRepository.findOne({
           routeId,
@@ -817,7 +820,9 @@ class TripService {
             dropoffPoints: finalDropoffs,
             driver: assignedDriver || { name: '', phone: '' },
             assistant: assignedAssistant || { name: '', phone: '' },
-            policy: trip.policy
+            policy: trip.policy,
+            isRecurring: true,
+            recurringId
           });
         }
 
@@ -829,7 +834,7 @@ class TripService {
   }
 
   async updateTrip(id, tripData) {
-    const { routeId, busId, departureTime, arrivalTime, pickupPoints, dropoffPoints, policy, driver, assistant, repeatWeekly } = tripData;
+    const { routeId, busId, departureTime, arrivalTime, pickupPoints, dropoffPoints, policy, driver, assistant, repeatWeekly, applyFuture } = tripData;
 
     let trip = await tripRepository.findById(id);
     if (!trip) {
@@ -838,6 +843,7 @@ class TripService {
       throw err;
     }
 
+    const wasRecurring = Boolean(trip.isRecurring || trip.recurringId);
     const targetRouteId = routeId || trip.routeId;
     const targetBusId = busId || trip.busId;
 
@@ -869,20 +875,60 @@ class TripService {
     if (driver) trip.driver = driver;
     if (assistant) trip.assistant = assistant;
 
-    await tripRepository.save(trip);
+    // TRƯỜNG HỢP 1: NGƯỜI DÙNG BỎ TÍCH LẶP (Đang lặp -> Dừng lặp kể từ chuyến này trở đi)
+    if (repeatWeekly === false && wasRecurring) {
+      const cutoffTime = new Date(trip.departureTime);
+      const recId = trip.recurringId;
 
-    // Nếu người dùng chọn lặp lại hàng tuần khi cập nhật
-    if (repeatWeekly) {
+      trip.isRecurring = false;
+      trip.recurringId = null;
+      await tripRepository.save(trip);
+
+      // Tìm tất cả các chuyến trong tương lai thuộc chuỗi lặp này
+      let futureFilter = {};
+      if (recId) {
+        futureFilter = {
+          recurringId: recId,
+          departureTime: { $gt: cutoffTime }
+        };
+      } else {
+        // Fallback: Tìm các chuyến tương lai cùng xe và cùng tuyến
+        futureFilter = {
+          routeId: trip.routeId,
+          busId: trip.busId,
+          departureTime: { $gt: cutoffTime }
+        };
+      }
+
+      const futureTrips = await mongoose.model('Trip').find(futureFilter);
+
+      for (const fTrip of futureTrips) {
+        const hasBookings = (fTrip.bookedSeats && fTrip.bookedSeats.length > 0) ||
+          await bookingRepository.countDocuments({ tripId: fTrip._id, status: { $ne: 'cancelled' } }) > 0;
+
+        if (!hasBookings) {
+          await tripRepository.delete(fTrip);
+        } else {
+          fTrip.isRecurring = false;
+          fTrip.recurringId = null;
+          await tripRepository.save(fTrip);
+        }
+      }
+    }
+    // TRƯỜNG HỢP 2: TỪ CHUYẾN ĐƠN LẺ -> BẬT TÍCH LẶP LỊCH HÀNG TUẦN
+    else if (repeatWeekly === true && !wasRecurring) {
+      const newRecId = `REC_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      trip.isRecurring = true;
+      trip.recurringId = newRecId;
+      await tripRepository.save(trip);
+
       const baseDep = new Date(trip.departureTime);
       let baseArr = new Date(trip.arrivalTime);
       let duration = baseArr.getTime() - baseDep.getTime();
-      if (duration <= 0 || duration > 24 * 3600 * 1000) {
-        duration = 2 * 3600 * 1000;
-      }
-      const maxEndDate = new Date('2026-12-31T23:59:59.999+07:00');
-      let nextDep = new Date(baseDep.getTime() + 7 * 24 * 3600 * 1000);
+      if (duration < 15 * 60 * 1000) duration = 2 * 3600 * 1000;
 
-      while (nextDep <= maxEndDate) {
+      let nextDep = new Date(baseDep.getTime() + 7 * 24 * 3600 * 1000);
+      for (let week = 1; week <= 8; week++) {
         const nextArr = new Date(nextDep.getTime() + duration);
         const exists = await tripRepository.findOne({
           routeId: trip.routeId,
@@ -901,11 +947,46 @@ class TripService {
             dropoffPoints: trip.dropoffPoints,
             policy: trip.policy,
             driver: trip.driver,
-            assistant: trip.assistant
+            assistant: trip.assistant,
+            isRecurring: true,
+            recurringId: newRecId
           });
         }
-
         nextDep = new Date(nextDep.getTime() + 7 * 24 * 3600 * 1000);
+      }
+    }
+    // TRƯỜNG HỢP 3: GIỮ NGUYÊN TRẠNG THÁI
+    else {
+      if (repeatWeekly === true) {
+        trip.isRecurring = true;
+        if (!trip.recurringId) {
+          trip.recurringId = `REC_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        }
+      }
+      await tripRepository.save(trip);
+
+      // Đồng bộ thông tin sang các chuyến lặp tương lai nếu có yêu cầu
+      if (applyFuture && trip.recurringId) {
+        const cutoffTime = new Date(trip.departureTime);
+        const futureTrips = await mongoose.model('Trip').find({
+          recurringId: trip.recurringId,
+          departureTime: { $gt: cutoffTime }
+        });
+
+        for (const fTrip of futureTrips) {
+          const hasBookings = (fTrip.bookedSeats && fTrip.bookedSeats.length > 0) ||
+            await bookingRepository.countDocuments({ tripId: fTrip._id, status: { $ne: 'cancelled' } }) > 0;
+
+          if (!hasBookings) {
+            fTrip.busId = trip.busId;
+            fTrip.price = trip.price;
+            fTrip.pickupPoints = trip.pickupPoints;
+            fTrip.dropoffPoints = trip.dropoffPoints;
+            fTrip.driver = trip.driver;
+            fTrip.assistant = trip.assistant;
+            await tripRepository.save(fTrip);
+          }
+        }
       }
     }
 

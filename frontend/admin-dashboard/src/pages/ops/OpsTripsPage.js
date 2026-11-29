@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useContext, useMemo } from 'react';
+import React, { useState, useEffect, useContext, useMemo } from 'react';
 import API_BASE_URL from '../../config/api';
 import { AuthContext } from '../../context/AuthContext';
 
@@ -21,7 +21,7 @@ const OpsTripsPage = () => {
   const [departureTime, setDepartureTime] = useState('');
   const [arrivalTime, setArrivalTime] = useState('');
   const [price, setPrice] = useState('');
-  const [repeatWeekly, setRepeatWeekly] = useState(true);
+  const [repeatWeekly, setRepeatWeekly] = useState(false);
   
   // Pickup / Dropoff subforms
   const [pickupPoints, setPickupPoints] = useState([
@@ -348,7 +348,7 @@ const OpsTripsPage = () => {
     setDepartureTime('');
     setArrivalTime('');
     setPrice('');
-    setRepeatWeekly(true);
+    setRepeatWeekly(false);
     const { pickup, dropoff } = getPointsFromRoute(initialRouteId, '08:00', '15:00');
     setPickupPoints(pickup);
     setDropoffPoints(dropoff);
@@ -378,7 +378,7 @@ const OpsTripsPage = () => {
     setDepartureTime(depFormatted);
     setArrivalTime(arrFormatted);
     setPrice(trip.price);
-    setRepeatWeekly(true);
+    setRepeatWeekly(Boolean(trip.isRecurring || trip.recurringId));
 
     let curPickup = trip.pickupPoints && trip.pickupPoints.length > 0 ? trip.pickupPoints : [];
     let curDropoff = trip.dropoffPoints && trip.dropoffPoints.length > 0 ? trip.dropoffPoints : [];
@@ -1142,6 +1142,11 @@ const OpsTripsPage = () => {
                               Đúng giờ
                             </span>
                           )}
+                          {Boolean(trip.isRecurring || trip.recurringId) && (
+                            <span style={{ fontSize: '0.72rem', fontWeight: '700', backgroundColor: '#e0f2fe', color: '#0369a1', padding: '2px 8px', borderRadius: '12px' }}>
+                              🔁 Hàng tuần
+                            </span>
+                          )}
                         </div>
 
                         <div style={{ fontSize: '0.85rem', color: '#334155', marginTop: '6px', fontWeight: '600' }}>
@@ -1400,6 +1405,11 @@ const OpsTripsPage = () => {
                               <span style={{ backgroundColor: '#fef3c7', color: '#d97706', padding: '3px 8px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: '600' }}>
                                 Xe: {trip.busId?.plateNumber || 'Chưa gán'}
                               </span>
+                              {Boolean(trip.isRecurring || trip.recurringId) && (
+                                <span style={{ backgroundColor: '#e0f2fe', color: '#0369a1', padding: '3px 8px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: '600' }}>
+                                  🔁 Hàng tuần
+                                </span>
+                              )}
                             </div>
                             
                             {/* Occupancy Progress Bar */}
@@ -1541,12 +1551,13 @@ const OpsTripsPage = () => {
               {/* Weekly Recurring Toggle */}
               <div style={{ 
                 marginBottom: '16px', 
-                backgroundColor: '#f0fdf4', 
-                border: '1.5px solid #bbf7d0', 
-                padding: '10px 16px', 
-                borderRadius: '10px' 
+                backgroundColor: repeatWeekly ? '#f0fdf4' : '#f8fafc', 
+                border: `1.5px solid ${repeatWeekly ? '#bbf7d0' : '#e2e8f0'}`, 
+                padding: '12px 16px', 
+                borderRadius: '10px',
+                transition: 'all 0.2s ease'
               }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontWeight: '600', color: '#166534', margin: 0, fontSize: '0.9rem' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontWeight: '600', color: repeatWeekly ? '#166534' : '#475569', margin: 0, fontSize: '0.9rem' }}>
                   <input 
                     type="checkbox" 
                     checked={repeatWeekly} 
@@ -1555,6 +1566,21 @@ const OpsTripsPage = () => {
                   />
                   <span>Lặp lại lịch chạy hàng tuần</span>
                 </label>
+                {editingTrip && Boolean(editingTrip.isRecurring || editingTrip.recurringId) && !repeatWeekly && (
+                  <div style={{ fontSize: '0.78rem', color: '#dc2626', fontWeight: '600', marginTop: '6px', lineHeight: '1.4' }}>
+                    ⚠️ Bỏ chọn sẽ tự động hủy các chuyến lặp cùng khung giờ ở các tuần tiếp theo kể từ ngày này (chỉ giữ lại chuyến đã có khách đặt vé).
+                  </div>
+                )}
+                {editingTrip && !Boolean(editingTrip.isRecurring || editingTrip.recurringId) && repeatWeekly && (
+                  <div style={{ fontSize: '0.78rem', color: '#16a34a', fontWeight: '500', marginTop: '6px', lineHeight: '1.4' }}>
+                    ✨ Chuyến xe này sẽ được kích hoạt chu kỳ lặp lại cho các tuần tiếp theo (8 tuần tới).
+                  </div>
+                )}
+                {!editingTrip && repeatWeekly && (
+                  <div style={{ fontSize: '0.78rem', color: '#16a34a', fontWeight: '500', marginTop: '6px', lineHeight: '1.4' }}>
+                    ✨ Hệ thống sẽ tự động tạo các chuyến lặp cùng khung giờ cho 8 tuần tiếp theo.
+                  </div>
+                )}
               </div>
 
               <div className="form-group" style={{ marginBottom: '20px' }}>
