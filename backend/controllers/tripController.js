@@ -640,6 +640,24 @@ exports.createRoute = async (req, res) => {
       });
     }
 
+    // Kiểm tra thời lượng tuyến đường tối thiểu 15 phút
+    const cleanDur = String(duration || '').trim();
+    let durMinutes = 0;
+    const hMatch = cleanDur.match(/(\d+(\.\d+)?)\s*(giờ|h|tiếng)/i);
+    const mMatch = cleanDur.match(/(\d+)\s*(phút|p|m)/i);
+    if (hMatch) durMinutes += parseFloat(hMatch[1]) * 60;
+    if (mMatch) durMinutes += parseInt(mMatch[1], 10);
+    if (!hMatch && !mMatch) {
+      const numOnly = cleanDur.match(/(\d+)/);
+      if (numOnly) durMinutes = parseInt(numOnly[1], 10);
+    }
+    if (durMinutes > 0 && durMinutes < 15) {
+      return res.status(400).json({
+        success: false,
+        message: 'Thời gian hành trình dự kiến của tuyến đường phải lớn hơn 15 phút.'
+      });
+    }
+
     // Kiểm tra trạm đón/trả
     if (Array.isArray(stops) && stops.length > 0) {
       if (stops.length < 2) {
@@ -826,6 +844,21 @@ exports.createTrip = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Vui lòng cung cấp các trường bắt buộc: Tuyến đường, Xe, Giờ đi và Giờ đến.'
+      });
+    }
+
+    const depTime = new Date(departureTime).getTime();
+    const arrTime = new Date(arrivalTime).getTime();
+    if (isNaN(depTime) || isNaN(arrTime)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Thời gian khởi hành hoặc thời gian đến không hợp lệ.'
+      });
+    }
+    if (arrTime - depTime < 15 * 60 * 1000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Thời gian đến dự kiến phải sau thời gian khởi hành ít nhất 15 phút.'
       });
     }
 

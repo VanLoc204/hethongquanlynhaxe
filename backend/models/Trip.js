@@ -28,7 +28,7 @@ const tripSchema = new mongoose.Schema(
       {
         time: { type: String, required: true },
         location: { type: String, required: true },
-        address: { type: String, required: true },
+        address: { type: String, default: '' },
         lat: { type: Number },
         lng: { type: Number }
       }
@@ -37,7 +37,7 @@ const tripSchema = new mongoose.Schema(
       {
         time: { type: String, required: true },
         location: { type: String, required: true },
-        address: { type: String, required: true },
+        address: { type: String, default: '' },
         lat: { type: Number },
         lng: { type: Number }
       }
