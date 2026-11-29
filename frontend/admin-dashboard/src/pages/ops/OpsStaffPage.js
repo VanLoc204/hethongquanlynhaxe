@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useContext, useMemo } from 'react';
+import React, { useState, useEffect, useContext, useMemo } from 'react';
 import API_BASE_URL from '../../config/api';
 import { AuthContext } from '../../context/AuthContext';
 
@@ -1131,11 +1131,11 @@ const OpsStaffPage = () => {
                   color: '#b91c1c',
                   lineHeight: '1.4'
                 }}>
-                  ⚠️ <strong>Cảnh báo trùng lịch:</strong> Tài xế tổ lái <strong>{fixedTeamInfo?.driver?.name}</strong> đang bận điều khiển tuyến{' '}
+                  <strong>Cảnh báo trùng lịch:</strong> Tài xế tổ lái <strong>{fixedTeamInfo?.driver?.name}</strong> đang bận điều khiển tuyến{' '}
                   <strong>{fixedDriverConflict.routeId ? `${fixedDriverConflict.routeId.startPoint} → ${fixedDriverConflict.routeId.endPoint}` : 'chuyến khác'}</strong>{' '}
                   ({new Date(fixedDriverConflict.departureTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} - {new Date(fixedDriverConflict.arrivalTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}).
                   <br />
-                  👉 Hệ thống đã <strong>tự động lọc chỉ hiển thị các tài xế không trùng lịch</strong> bên dưới để bạn lựa chọn.
+                  Hệ thống đã <strong>tự động lọc chỉ hiển thị các tài xế không trùng lịch</strong> bên dưới để bạn lựa chọn.
                 </div>
               ) : isFixedTeamBus && applyScope === 'all' ? (
                 <div style={{

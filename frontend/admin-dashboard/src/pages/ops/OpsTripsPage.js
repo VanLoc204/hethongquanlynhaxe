@@ -1150,7 +1150,7 @@ const OpsTripsPage = () => {
                           )}
                           {Boolean(trip.isRecurring || trip.recurringId) && (
                             <span style={{ fontSize: '0.72rem', fontWeight: '700', backgroundColor: '#e0f2fe', color: '#0369a1', padding: '2px 8px', borderRadius: '12px' }}>
-                              🔁 Hàng tuần
+                              Lịch lặp hàng tuần
                             </span>
                           )}
                         </div>
@@ -1413,7 +1413,7 @@ const OpsTripsPage = () => {
                               </span>
                               {Boolean(trip.isRecurring || trip.recurringId) && (
                                 <span style={{ backgroundColor: '#e0f2fe', color: '#0369a1', padding: '3px 8px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: '600' }}>
-                                  🔁 Hàng tuần
+                                  Lịch lặp hàng tuần
                                 </span>
                               )}
                             </div>
@@ -1574,17 +1574,17 @@ const OpsTripsPage = () => {
                 </label>
                 {editingTrip && Boolean(editingTrip.isRecurring || editingTrip.recurringId) && !repeatWeekly && (
                   <div style={{ fontSize: '0.78rem', color: '#dc2626', fontWeight: '600', marginTop: '6px', lineHeight: '1.4' }}>
-                    ⚠️ Bỏ chọn sẽ tự động hủy các chuyến lặp cùng khung giờ ở các tuần tiếp theo kể từ ngày này (chỉ giữ lại chuyến đã có khách đặt vé).
+                    Lưu ý: Bỏ chọn sẽ tự động hủy các chuyến lặp cùng khung giờ ở các tuần tiếp theo kể từ ngày này (chỉ giữ lại chuyến đã có khách đặt vé).
                   </div>
                 )}
                 {editingTrip && !Boolean(editingTrip.isRecurring || editingTrip.recurringId) && repeatWeekly && (
                   <div style={{ fontSize: '0.78rem', color: '#16a34a', fontWeight: '500', marginTop: '6px', lineHeight: '1.4' }}>
-                    ✨ Chuyến xe này sẽ được kích hoạt chu kỳ lặp lại cho các tuần tiếp theo (8 tuần tới).
+                    Chuyến xe này sẽ được kích hoạt chu kỳ lặp lại cho các tuần tiếp theo (8 tuần tới).
                   </div>
                 )}
                 {!editingTrip && repeatWeekly && (
                   <div style={{ fontSize: '0.78rem', color: '#16a34a', fontWeight: '500', marginTop: '6px', lineHeight: '1.4' }}>
-                    ✨ Hệ thống sẽ tự động tạo các chuyến lặp cùng khung giờ cho 8 tuần tiếp theo.
+                    Hệ thống sẽ tự động tạo các chuyến lặp cùng khung giờ cho 8 tuần tiếp theo.
                   </div>
                 )}
               </div>
