@@ -63,7 +63,7 @@ class UserService {
     });
   }
 
-  async createStaff({ name, email, phone, password, role, status, branch, assignedOffice, shiftType, shiftName }) {
+  async createStaff({ name, email, phone, password, role, status, branch, assignedOffice, assignedCounter, shiftType, shiftName }) {
     // Check phone uniqueness
     const userExists = await userRepository.findByPhone(phone);
     if (userExists) {
@@ -129,6 +129,7 @@ class UserService {
     let finalOffice = '';
     let finalShiftType = 'morning';
     let finalShiftName = 'Ca Sáng (06:30 - 14:30)';
+    let finalCounter = assignedCounter || '';
 
     if (['ticket_agent', 'ticket_manager'].includes(targetRole)) {
       finalOffice = assignedOffice || (branchId === 'dl' ? 'Văn phòng Bến xe Liên Tỉnh' : branchId === 'ct' ? 'Văn phòng Bến xe Trung Tâm' : 'Văn phòng Bến xe Miền Đông');
