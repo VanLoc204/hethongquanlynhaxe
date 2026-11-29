@@ -302,7 +302,7 @@ const DriverStatusPage = ({ setActiveTab }) => {
     : (isNotStarted ? 0 : Math.min(currentStopIndex + 1, stops.length));
   const progressPercent = stops.length > 0 ? Math.round((completedStopsCount / stops.length) * 100) : 0;
 
-  const routeName = trip?.routeId ? `${trip.routeId.startPoint} ➔ ${trip.routeId.endPoint}` : 'Đà Lạt ➔ Hồ Chí Minh';
+  const routeName = trip?.routeId ? `${trip.routeId.startPoint} - ${trip.routeId.endPoint}` : 'Đà Lạt - Hồ Chí Minh';
   const busPlate = trip?.busId?.plateNumber || '51B-029.29';
   const busType = trip?.busId?.type || 'Xe Khách Cao Cấp';
   const assistantName = trip?.assistant?.name || trip?.assistantId?.name || 'Đã phân công phụ xe';
@@ -430,30 +430,39 @@ const DriverStatusPage = ({ setActiveTab }) => {
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
           gap: 0.85rem;
+          width: 100%;
+          box-sizing: border-box;
         }
 
         .status-content-grid {
           display: grid;
-          grid-template-columns: 1fr 1.15fr;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
           gap: 1.25rem;
           align-items: start;
+          width: 100%;
+          box-sizing: border-box;
         }
 
-        /* Responsive Tablet (<= 992px) */
-        @media (max-width: 992px) {
+        .status-content-grid > div {
+          min-width: 0;
+          box-sizing: border-box;
+        }
+
+        /* Responsive Laptop vừa & Tablet lớn (<= 1100px) */
+        @media (max-width: 1100px) {
           .status-stat-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
           .status-content-grid {
-            grid-template-columns: 1fr;
+            grid-template-columns: minmax(0, 1fr);
           }
         }
 
-        /* Responsive Mobile (<= 768px) */
+        /* Responsive Mobile & Tablet nhỏ (<= 768px) */
         @media (max-width: 768px) {
           .driver-status-page {
-            padding-left: 6px !important;
-            padding-right: 6px !important;
+            padding-left: 4px !important;
+            padding-right: 4px !important;
           }
           .status-panel-box {
             padding: 0.85rem !important;
@@ -461,10 +470,9 @@ const DriverStatusPage = ({ setActiveTab }) => {
             gap: 0.85rem;
           }
           .status-header-wrap {
-            flex-direction: row !important;
-            justify-content: space-between !important;
-            align-items: center !important;
-            gap: 8px !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 10px !important;
           }
           .status-route-selector {
             flex-direction: column !important;
@@ -477,14 +485,17 @@ const DriverStatusPage = ({ setActiveTab }) => {
           }
         }
 
-        /* Màn hình điện thoại nhỏ (<= 480px) */
-        @media (max-width: 480px) {
+        /* Màn hình điện thoại nhỏ (<= 540px) */
+        @media (max-width: 540px) {
           .status-stat-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-columns: 1fr !important;
             gap: 0.5rem;
           }
           .status-stat-card {
             padding: 0.65rem 0.75rem !important;
+          }
+          .status-panel-box {
+            padding: 0.75rem !important;
           }
         }
       `}</style>
@@ -673,7 +684,7 @@ const DriverStatusPage = ({ setActiveTab }) => {
               {isCompleted ? 'Hoàn thành' : (isNotStarted ? 'Chưa khởi hành' : 'Đang di chuyển')}
             </div>
             <div style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: '600' }}>
-              ▲ Khởi hành: {formatTime(trip?.departureTime)}
+              Khởi hành: {formatTime(trip?.departureTime)}
             </div>
           </div>
 
@@ -849,19 +860,23 @@ const DriverStatusPage = ({ setActiveTab }) => {
             
             {/* Box nổi bật điểm đến tiếp theo */}
             <div style={{
-              padding: '1.25rem',
+              padding: '1.15rem 1.25rem',
               background: isCompleted ? '#ecfdf5' : '#eff6ff',
               borderRadius: '12px',
               border: `1px solid ${isCompleted ? '#a7f3d0' : '#bfdbfe'}`,
-              position: 'relative'
+              position: 'relative',
+              boxSizing: 'border-box',
+              width: '100%'
             }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                 <span style={{
                   fontSize: '0.72rem',
                   fontWeight: '800',
                   color: isCompleted ? '#065f46' : '#1e40af',
                   letterSpacing: '0.5px',
-                  textTransform: 'uppercase'
+                  textTransform: 'uppercase',
+                  flex: '1 1 auto',
+                  minWidth: '140px'
                 }}>
                   {isCompleted
                     ? 'TRẠNG THÁI CHUYẾN'
@@ -875,26 +890,30 @@ const DriverStatusPage = ({ setActiveTab }) => {
                   <span style={{
                     fontSize: '0.7rem',
                     fontWeight: '800',
-                    padding: '2px 8px',
+                    padding: '3px 8px',
                     borderRadius: '12px',
                     background: !isGpsActive ? '#fef2f2' : (isWithinRadius ? '#dcfce7' : '#fff1f2'),
                     color: !isGpsActive ? '#b91c1c' : (isWithinRadius ? '#15803d' : '#be123c'),
-                    border: `1px solid ${!isGpsActive ? '#fecaca' : (isWithinRadius ? '#86efac' : '#fecdd3')}`
+                    border: `1px solid ${!isGpsActive ? '#fecaca' : (isWithinRadius ? '#86efac' : '#fecdd3')}`,
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0
                   }}>
                     {!isGpsActive
                       ? 'Chưa bật GPS'
                       : isWithinRadius
-                        ? (isDemoGps && isNotStarted ? '✓ GPS Demo mở quyền' : '✓ Trong bán kính ≤ 500m')
+                        ? (isDemoGps && isNotStarted ? 'GPS Demo mở quyền' : 'Trong bán kính ≤ 500m')
                         : `Cách: ${formatDistance(distanceToTarget)}`}
                   </span>
                 )}
               </div>
 
               <h3 style={{
-                margin: '6px 0 4px 0',
-                fontSize: '1.2rem',
+                margin: '8px 0 4px 0',
+                fontSize: '1.15rem',
                 color: isCompleted ? '#065f46' : '#1e3a8a',
-                fontWeight: '800'
+                fontWeight: '800',
+                lineHeight: '1.3',
+                wordBreak: 'break-word'
               }}>
                 {isCompleted ? 'Hành Trình Đã Hoàn Thành An Toàn' : (nextStop?.location || 'Bến xuất phát')}
               </h3>
@@ -906,9 +925,7 @@ const DriverStatusPage = ({ setActiveTab }) => {
                   fontSize: '0.78rem',
                   color: isCompleted ? '#047857' : '#2563eb',
                   lineHeight: '1.4',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis'
+                  wordBreak: 'break-word'
                 }}
               >
                 {isCompleted ? 'Chuyến xe đã hoàn thành toàn bộ lộ trình.' : (nextStop?.address || 'Vui lòng chuẩn bị xuất bến')}
@@ -926,10 +943,26 @@ const DriverStatusPage = ({ setActiveTab }) => {
                 fontSize: '0.78rem',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '10px'
+                gap: '10px',
+                boxSizing: 'border-box',
+                width: '100%',
+                wordBreak: 'break-word'
               }}>
-                <span style={{ fontWeight: '800', fontSize: '1.1rem' }}>⚠️</span>
-                <div>
+                <div style={{
+                  width: '26px',
+                  height: '26px',
+                  borderRadius: '6px',
+                  background: '#fecdd3',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  color: '#9f1239',
+                  fontWeight: '800'
+                }}>
+                  !
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <strong>Ngoài phạm vi cho phép:</strong> Xe đang cách {isNotStarted ? 'bến xuất phát' : 'trạm dừng'}{' '}
                   <strong>{formatDistance(distanceToTarget)}</strong>. Nút bấm xác nhận bị <strong>KHÓA CHẶT</strong> và chỉ mở khi xe di chuyển vào bán kính <strong>&le; 500m</strong>.
                 </div>
@@ -937,7 +970,7 @@ const DriverStatusPage = ({ setActiveTab }) => {
             )}
 
             {/* Nút bấm hành động chính (CTA Button) */}
-            <div>
+            <div style={{ width: '100%', boxSizing: 'border-box' }}>
               {isCompleted ? (
                 <div style={{
                   padding: '1rem',
@@ -947,9 +980,11 @@ const DriverStatusPage = ({ setActiveTab }) => {
                   textAlign: 'center',
                   color: '#15803d',
                   fontSize: '0.82rem',
-                  fontWeight: '700'
+                  fontWeight: '700',
+                  boxSizing: 'border-box',
+                  width: '100%'
                 }}>
-                  ✓ Chuyến xe đã hoàn thành toàn bộ lộ trình. Bấm "Đặt Lại Chuyến (Reset)" ở trên nếu muốn kiểm thử lại.
+                  Chuyến xe đã hoàn thành toàn bộ lộ trình. Bấm "Đặt Lại Chuyến (Reset)" ở trên nếu muốn kiểm thử lại.
                 </div>
               ) : isNotStarted ? (
                 <div>
@@ -957,8 +992,9 @@ const DriverStatusPage = ({ setActiveTab }) => {
                     onClick={() => handleJourneyUpdate('start')}
                     disabled={isButtonDisabled}
                     style={{
+                      boxSizing: 'border-box',
                       width: '100%',
-                      padding: '0.9rem 1rem',
+                      padding: '0.85rem 1rem',
                       borderRadius: '10px',
                       border: 'none',
                       fontWeight: '800',
@@ -966,20 +1002,21 @@ const DriverStatusPage = ({ setActiveTab }) => {
                       background: isButtonDisabled ? '#94a3b8' : 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
                       color: '#ffffff',
                       boxShadow: isButtonDisabled ? 'none' : '0 4px 12px rgba(37,99,235,0.25)',
-                      fontSize: '0.9rem',
+                      fontSize: '0.88rem',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: '8px',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
+                      whiteSpace: 'normal',
+                      textAlign: 'center',
+                      lineHeight: '1.3',
+                      wordBreak: 'break-word',
                       transition: 'transform 0.2s ease'
                     }}
                     onMouseEnter={e => { if (!isButtonDisabled) e.currentTarget.style.transform = 'translateY(-1px)'; }}
                     onMouseLeave={e => { if (!isButtonDisabled) e.currentTarget.style.transform = 'translateY(0)'; }}
                   >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.5">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.5" style={{ flexShrink: 0 }}>
                       <polygon points="5 3 19 12 5 21 5 3" />
                     </svg>
                     {isUpdating
@@ -1015,8 +1052,9 @@ const DriverStatusPage = ({ setActiveTab }) => {
                     onClick={() => handleJourneyUpdate('complete')}
                     disabled={isButtonDisabled}
                     style={{
+                      boxSizing: 'border-box',
                       width: '100%',
-                      padding: '0.9rem 1rem',
+                      padding: '0.85rem 1rem',
                       borderRadius: '10px',
                       border: 'none',
                       fontWeight: '800',
@@ -1024,20 +1062,21 @@ const DriverStatusPage = ({ setActiveTab }) => {
                       background: isButtonDisabled ? '#94a3b8' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
                       color: '#ffffff',
                       boxShadow: isButtonDisabled ? 'none' : '0 4px 12px rgba(16,185,129,0.25)',
-                      fontSize: '0.9rem',
+                      fontSize: '0.88rem',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: '8px',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
+                      whiteSpace: 'normal',
+                      textAlign: 'center',
+                      lineHeight: '1.3',
+                      wordBreak: 'break-word',
                       transition: 'transform 0.2s ease'
                     }}
                     onMouseEnter={e => { if (!isButtonDisabled) e.currentTarget.style.transform = 'translateY(-1px)'; }}
                     onMouseLeave={e => { if (!isButtonDisabled) e.currentTarget.style.transform = 'translateY(0)'; }}
                   >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.5">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.5" style={{ flexShrink: 0 }}>
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                     {isUpdating
@@ -1062,7 +1101,7 @@ const DriverStatusPage = ({ setActiveTab }) => {
                           textDecoration: 'underline'
                         }}
                       >
-                        ➔ Chuyển sang Bản đồ để Bắt Đầu &amp; Phát GPS
+                        Chuyển sang Bản đồ để Bắt Đầu &amp; Phát GPS
                       </button>
                     </div>
                   )}
@@ -1073,8 +1112,9 @@ const DriverStatusPage = ({ setActiveTab }) => {
                     onClick={() => handleJourneyUpdate('update')}
                     disabled={isButtonDisabled}
                     style={{
+                      boxSizing: 'border-box',
                       width: '100%',
-                      padding: '0.9rem 1rem',
+                      padding: '0.85rem 1rem',
                       borderRadius: '10px',
                       border: 'none',
                       fontWeight: '800',
@@ -1082,20 +1122,21 @@ const DriverStatusPage = ({ setActiveTab }) => {
                       background: isButtonDisabled ? '#94a3b8' : 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
                       color: '#ffffff',
                       boxShadow: isButtonDisabled ? 'none' : '0 4px 12px rgba(245,158,11,0.25)',
-                      fontSize: '0.9rem',
+                      fontSize: '0.88rem',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: '8px',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
+                      whiteSpace: 'normal',
+                      textAlign: 'center',
+                      lineHeight: '1.3',
+                      wordBreak: 'break-word',
                       transition: 'transform 0.2s ease'
                     }}
                     onMouseEnter={e => { if (!isButtonDisabled) e.currentTarget.style.transform = 'translateY(-1px)'; }}
                     onMouseLeave={e => { if (!isButtonDisabled) e.currentTarget.style.transform = 'translateY(0)'; }}
                   >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.5">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.5" style={{ flexShrink: 0 }}>
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                     {isUpdating
@@ -1120,7 +1161,7 @@ const DriverStatusPage = ({ setActiveTab }) => {
                           textDecoration: 'underline'
                         }}
                       >
-                        ➔ Chuyển sang Bản đồ để Bắt Đầu &amp; Phát GPS
+                        Chuyển sang Bản đồ để Bắt Đầu &amp; Phát GPS
                       </button>
                     </div>
                   )}
@@ -1133,7 +1174,9 @@ const DriverStatusPage = ({ setActiveTab }) => {
               padding: '1rem 1.25rem',
               background: '#f8fafc',
               borderRadius: '12px',
-              border: '1px solid #e2e8f0'
+              border: '1px solid #e2e8f0',
+              boxSizing: 'border-box',
+              width: '100%'
             }}>
               <div style={{
                 fontSize: '0.72rem',
@@ -1148,27 +1191,27 @@ const DriverStatusPage = ({ setActiveTab }) => {
 
               <div style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(2, 1fr)',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
                 gap: '0.65rem 0.85rem',
                 fontSize: '0.76rem',
                 color: '#0f172a'
               }}>
-                <div style={{ gridColumn: '1 / -1', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ gridColumn: '1 / -1', wordBreak: 'break-word' }}>
                   Tuyến: <strong>{routeName}</strong>
                 </div>
-                <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ wordBreak: 'break-word' }}>
                   Giờ đi: <strong style={{ color: '#2563eb' }}>{formatTime(trip?.departureTime)}</strong> ({formatDate(trip?.departureTime)})
                 </div>
-                <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ wordBreak: 'break-word' }}>
                   Biển số xe: <strong>{busPlate}</strong>
                 </div>
-                <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ wordBreak: 'break-word' }}>
                   Tài xế: <strong>{trip?.driver?.name || user?.name || 'Trần Minh Tâm'}</strong>
                 </div>
-                <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ wordBreak: 'break-word' }}>
                   Phụ xe: <strong>{assistantName}</strong>
                 </div>
-                <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ wordBreak: 'break-word' }}>
                   Số điểm dừng: <strong>{stops.length} điểm</strong>
                 </div>
               </div>
@@ -1181,7 +1224,10 @@ const DriverStatusPage = ({ setActiveTab }) => {
             background: '#ffffff',
             borderRadius: '12px',
             border: '1px solid #e2e8f0',
-            padding: '1.25rem'
+            padding: '1.25rem',
+            boxSizing: 'border-box',
+            width: '100%',
+            minWidth: 0
           }}>
             <div style={{
               display: 'flex',
@@ -1321,13 +1367,15 @@ const DriverStatusPage = ({ setActiveTab }) => {
                     <div style={{
                       fontSize: '0.85rem',
                       color: isVisited ? '#0f172a' : '#334155',
-                      fontWeight: isVisited || isCurrent ? '800' : '500'
+                      fontWeight: isVisited || isCurrent ? '800' : '500',
+                      wordBreak: 'break-word',
+                      lineHeight: '1.3'
                     }}>
                       {displayDesc}
                     </div>
 
                     {/* Địa chỉ */}
-                    <div style={{ fontSize: '0.72rem', color: '#64748b', lineHeight: '1.3' }}>
+                    <div style={{ fontSize: '0.72rem', color: '#64748b', lineHeight: '1.3', wordBreak: 'break-word' }}>
                       Địa chỉ: {stop.address}
                     </div>
                   </div>
