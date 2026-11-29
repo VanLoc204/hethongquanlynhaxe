@@ -645,12 +645,34 @@ class TripService {
       throw new Error(`Chưa thiết lập giá vé cho tuyến đường này với loại xe "${bus.type}". Vui lòng liên hệ Quản lý thiết lập giá vé trước.`);
     }
 
+    const baseDep = new Date(departureTime);
+    let baseArr = new Date(arrivalTime);
+
+    if (isNaN(baseDep.getTime()) || isNaN(baseArr.getTime())) {
+      throw new Error('Thời gian khởi hành và thời gian đến không hợp lệ.');
+    }
+
+    if (baseArr.getTime() - baseDep.getTime() < 15 * 60 * 1000) {
+      throw new Error('Thời gian đến dự kiến phải sau thời gian khởi hành ít nhất 15 phút.');
+    }
+
+    // Luôn join qua Route để đồng bộ địa chỉ đầy đủ của các trạm
+    const route = await routeRepository.findById(routeId);
+    const stopAddressMap = new Map();
+    if (route && Array.isArray(route.stops)) {
+      route.stops.forEach(s => {
+        if (s.name) {
+          const addr = (s.address && s.address.trim()) ? s.address.trim() : s.name.trim();
+          stopAddressMap.set(s.name.trim().toLowerCase(), addr);
+        }
+      });
+    }
+
     let finalPickups = pickupPoints || [];
     let finalDropoffs = dropoffPoints || [];
 
-    if ((finalPickups.length <= 1 || finalDropoffs.length <= 1) && routeId) {
-      const route = await routeRepository.findById(routeId);
-      if (route && route.stops && route.stops.length > 0) {
+    if ((finalPickups.length <= 1 || finalDropoffs.length <= 1) && route) {
+      if (route.stops && route.stops.length > 0) {
         const depDate = new Date(departureTime);
         const depVNHours = (depDate.getUTCHours() + 7) % 24;
         const depVNMinutes = depDate.getUTCMinutes();
@@ -668,7 +690,7 @@ class TripService {
             return {
               time: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`,
               location: s.name,
-              address: s.address || '',
+              address: (s.address && s.address.trim()) || s.name || route.startPoint,
               lat: s.lat,
               lng: s.lng
             };
@@ -684,7 +706,7 @@ class TripService {
             return {
               time: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`,
               location: s.name,
-              address: s.address || '',
+              address: (s.address && s.address.trim()) || s.name || route.endPoint,
               lat: s.lat,
               lng: s.lng
             };
@@ -693,8 +715,34 @@ class TripService {
       }
     }
 
-    const baseDep = new Date(departureTime);
-    let baseArr = new Date(arrivalTime);
+    // Đảm bảo mọi điểm đón và điểm trả đều có trường address hợp lệ (join từ Route nếu thiếu)
+    finalPickups = finalPickups.map((p, idx) => {
+      const locKey = (p.location || '').trim().toLowerCase();
+      const matchedAddr = stopAddressMap.get(locKey);
+      const resolvedAddress = (p.address && p.address.trim())
+        || matchedAddr
+        || p.location
+        || (route ? route.startPoint : '')
+        || `Điểm đón ${idx + 1}`;
+      return {
+        ...p,
+        address: resolvedAddress
+      };
+    });
+
+    finalDropoffs = finalDropoffs.map((d, idx) => {
+      const locKey = (d.location || '').trim().toLowerCase();
+      const matchedAddr = stopAddressMap.get(locKey);
+      const resolvedAddress = (d.address && d.address.trim())
+        || matchedAddr
+        || d.location
+        || (route ? route.endPoint : '')
+        || `Điểm trả ${idx + 1}`;
+      return {
+        ...d,
+        address: resolvedAddress
+      };
+    });
 
     // Chuẩn hóa thời lượng chuyến xe
     let duration = baseArr.getTime() - baseDep.getTime();

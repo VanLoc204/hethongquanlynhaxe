@@ -81,7 +81,7 @@ const OpsTripsPage = () => {
         pickup = pickupStops.map(s => ({
           time: calculateStopTime(baseDep, s.arrivalTimeOffset || 0),
           location: s.name,
-          address: s.address || '',
+          address: (s.address && s.address.trim()) || s.name || `Bến xe ${selectedRoute.startPoint}`,
           lat: s.lat,
           lng: s.lng
         }));
@@ -93,7 +93,7 @@ const OpsTripsPage = () => {
             ? arrTimeStr
             : calculateStopTime(baseDep, s.arrivalTimeOffset || 0),
           location: s.name,
-          address: s.address || '',
+          address: (s.address && s.address.trim()) || s.name || `Bến xe ${selectedRoute.endPoint}`,
           lat: s.lat,
           lng: s.lng
         }));
@@ -529,14 +529,28 @@ const OpsTripsPage = () => {
       return;
     }
 
+    const selectedRoute = routes.find(r => r._id === routeId);
+    const sanitizedPickups = (pickupPoints || []).map((pt, idx) => ({
+      ...pt,
+      address: (pt.address && pt.address.trim())
+        || pt.location
+        || (selectedRoute ? `Bến xe ${selectedRoute.startPoint}` : `Điểm đón ${idx + 1}`)
+    }));
+    const sanitizedDropoffs = (dropoffPoints || []).map((pt, idx) => ({
+      ...pt,
+      address: (pt.address && pt.address.trim())
+        || pt.location
+        || (selectedRoute ? `Bến xe ${selectedRoute.endPoint}` : `Điểm trả ${idx + 1}`)
+    }));
+
     const payload = {
       routeId,
       busId,
       departureTime,
       arrivalTime,
       price: Number(price),
-      pickupPoints,
-      dropoffPoints,
+      pickupPoints: sanitizedPickups,
+      dropoffPoints: sanitizedDropoffs,
       repeatWeekly
     };
 
@@ -1597,7 +1611,7 @@ const OpsTripsPage = () => {
                         {pt.location}
                       </div>
                       <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
-                        {pt.address || 'Địa chỉ đang cập nhật'}
+                        {pt.address || pt.location || 'Địa chỉ đang cập nhật'}
                       </div>
                     </div>
                   </div>
@@ -1639,7 +1653,7 @@ const OpsTripsPage = () => {
                         {pt.location}
                       </div>
                       <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>
-                        {pt.address || 'Địa chỉ đang cập nhật'}
+                        {pt.address || pt.location || 'Địa chỉ đang cập nhật'}
                       </div>
                     </div>
                   </div>

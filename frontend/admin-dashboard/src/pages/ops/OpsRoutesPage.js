@@ -1122,6 +1122,19 @@ const OpsRoutesPage = () => {
         errors.duration = 'Thời gian đi phải chứa số đo cụ thể (ví dụ: 3 giờ hoặc 180 phút).';
       } else if (cleanDuration.includes('-')) {
         errors.duration = 'Thời gian đi dự kiến không được là số âm.';
+      } else {
+        let durMins = 0;
+        const hMatch = cleanDuration.match(/(\d+(\.\d+)?)\s*(giờ|h|tiếng)/i);
+        const mMatch = cleanDuration.match(/(\d+)\s*(phút|p|m)/i);
+        if (hMatch) durMins += parseFloat(hMatch[1]) * 60;
+        if (mMatch) durMins += parseInt(mMatch[1], 10);
+        if (!hMatch && !mMatch) {
+          const numMatch = cleanDuration.match(/(\d+)/);
+          if (numMatch) durMins = parseInt(numMatch[1], 10);
+        }
+        if (durMins > 0 && durMins < 15) {
+          errors.duration = 'Thời gian hành trình dự kiến của tuyến đường phải từ 15 phút trở lên.';
+        }
       }
     }
 
