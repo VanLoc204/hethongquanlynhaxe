@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import API_BASE_URL from '../../config/api';
 import { AuthContext } from '../../context/AuthContext';
 import GmDynamicPricingPage from './GmDynamicPricingPage';
@@ -1612,7 +1612,6 @@ const GmPricingPage = () => {
             </form>
           </div>
         </div>
-      )}
       )}
 
       {/* CONFIRMATION MODAL */}

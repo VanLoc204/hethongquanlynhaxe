@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import API_BASE_URL from '../../config/api';
 import { AuthContext } from '../../context/AuthContext';
 import { BRANCHES, getBranchById } from '../../constants/branches';
@@ -120,6 +120,7 @@ const GmStaffPage = () => {
   const [assignedOffice, setAssignedOffice] = useState('Văn phòng Bến xe Miền Đông');
   const [shiftType, setShiftType] = useState('morning'); // 'morning' | 'evening'
   const [status, setStatus] = useState('active');
+  const [errors, setErrors] = useState({});
 
   const handleBranchChange = (newBranchId) => {
     setBranchId(newBranchId);
@@ -168,6 +169,7 @@ const GmStaffPage = () => {
     setAssignedOffice('Văn phòng Bến xe Miền Đông');
     setShiftType('morning');
     setStatus('active');
+    setErrors({});
     setShowModal(true);
   };
 
@@ -213,6 +215,7 @@ const GmStaffPage = () => {
     setAssignedOffice(curOffice || 'Văn phòng Bến xe Miền Đông');
     setShiftType(staff.shiftType || 'morning');
     setStatus(staff.status || 'active');
+    setErrors({});
     setShowModal(true);
   };
 
@@ -275,31 +278,37 @@ const GmStaffPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const newErrors = {};
+
     if (!name.trim()) {
-      showToast('Vui lòng nhập họ và tên nhân viên.', 'error');
-      return;
+      newErrors.name = 'Vui lòng nhập họ và tên đầy đủ.';
     }
 
     const cleanPhone = phone.trim();
-    if (!cleanPhone || !/^(0[35789])[0-9]{8}$/.test(cleanPhone)) {
-      showToast('Số điện thoại không hợp lệ (phải gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08, 09).', 'error');
-      return;
+    if (!cleanPhone) {
+      newErrors.phone = 'Vui lòng nhập số điện thoại đăng nhập.';
+    } else if (!/^(0[35789])[0-9]{8}$/.test(cleanPhone)) {
+      newErrors.phone = 'Số điện thoại không hợp lệ (gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08, 09).';
     }
 
     const cleanEmail = email.trim();
     if (!cleanEmail) {
-      showToast('Vui lòng nhập địa chỉ email liên hệ.', 'error');
-      return;
-    }
-    if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(cleanEmail)) {
-      showToast('Định dạng email không hợp lệ (ví dụ: taixe.anbinh@gmail.com).', 'error');
-      return;
+      newErrors.email = 'Vui lòng nhập địa chỉ email liên hệ.';
+    } else if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(cleanEmail)) {
+      newErrors.email = 'Định dạng email không hợp lệ (ví dụ: taixe.anbinh@gmail.com).';
     }
 
     if (!editingStaff && (!password.trim() || password.trim().length < 6)) {
-      showToast('Mật khẩu khởi tạo phải có ít nhất 6 ký tự.', 'error');
+      newErrors.password = 'Mật khẩu khởi tạo phải có ít nhất 6 ký tự.';
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      showToast('Vui lòng kiểm tra lại các trường thông tin chưa hợp lệ.', 'error');
       return;
     }
+
+    setErrors({});
 
     const payload = {
       name: name.trim(),
@@ -879,36 +888,58 @@ const GmStaffPage = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: '700', color: '#334155' }}>Họ và tên *</label>
+                <label style={{ fontSize: '0.75rem', fontWeight: '700', color: '#334155' }}>
+                  Họ và tên <span style={{ color: '#ef4444' }}>*</span>
+                </label>
                 <input
                   type="text"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    if (errors.name) setErrors(prev => ({ ...prev, name: '' }));
+                  }}
                   placeholder="Nhập họ tên đầy đủ"
-                  required
                   style={{
-                    padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1',
+                    padding: '0.5rem 0.75rem', borderRadius: '8px',
+                    border: errors.name ? '1.5px solid #ef4444' : '1px solid #cbd5e1',
+                    backgroundColor: errors.name ? '#fef2f2' : '#ffffff',
                     fontSize: '0.8rem', outline: 'none'
                   }}
                 />
+                {errors.name && (
+                  <span style={{ color: '#ef4444', fontSize: '0.72rem', fontWeight: '500' }}>
+                    {errors.name}
+                  </span>
+                )}
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: '700', color: '#334155' }}>Số điện thoại *</label>
+                  <label style={{ fontSize: '0.75rem', fontWeight: '700', color: '#334155' }}>
+                    Số điện thoại <span style={{ color: '#ef4444' }}>*</span>
+                  </label>
                   <input
                     type="tel"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      if (errors.phone) setErrors(prev => ({ ...prev, phone: '' }));
+                    }}
                     placeholder="Nhập SĐT đăng nhập"
-                    required
                     style={{
-                      padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1',
+                      padding: '0.5rem 0.75rem', borderRadius: '8px',
+                      border: errors.phone ? '1.5px solid #ef4444' : '1px solid #cbd5e1',
+                      backgroundColor: errors.phone ? '#fef2f2' : '#ffffff',
                       fontSize: '0.8rem', outline: 'none'
                     }}
                   />
+                  {errors.phone && (
+                    <span style={{ color: '#ef4444', fontSize: '0.72rem', fontWeight: '500' }}>
+                      {errors.phone}
+                    </span>
+                  )}
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -918,19 +949,29 @@ const GmStaffPage = () => {
                   <input
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (errors.email) setErrors(prev => ({ ...prev, email: '' }));
+                    }}
                     placeholder="Nhập email tài khoản"
                     style={{
-                      padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1',
+                      padding: '0.5rem 0.75rem', borderRadius: '8px',
+                      border: errors.email ? '1.5px solid #ef4444' : '1px solid #cbd5e1',
+                      backgroundColor: errors.email ? '#fef2f2' : '#ffffff',
                       fontSize: '0.8rem', outline: 'none'
                     }}
                   />
+                  {errors.email && (
+                    <span style={{ color: '#ef4444', fontSize: '0.72rem', fontWeight: '500' }}>
+                      {errors.email}
+                    </span>
+                  )}
                 </div>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <label style={{ fontSize: '0.75rem', fontWeight: '700', color: '#334155' }}>
-                  Mật khẩu tài khoản
+                  Mật khẩu tài khoản {!editingStaff && <span style={{ color: '#ef4444' }}>*</span>}
                 </label>
                 {editingStaff ? (
                   <div style={{
@@ -971,16 +1012,28 @@ const GmStaffPage = () => {
                     </button>
                   </div>
                 ) : (
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Mật khẩu khởi tạo (mặc định: Anbinh@2026)"
-                    style={{
-                      padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1',
-                      fontSize: '0.8rem', outline: 'none'
-                    }}
-                  />
+                  <>
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        if (errors.password) setErrors(prev => ({ ...prev, password: '' }));
+                      }}
+                      placeholder="Mật khẩu khởi tạo (mặc định: Anbinh@2026)"
+                      style={{
+                        padding: '0.5rem 0.75rem', borderRadius: '8px',
+                        border: errors.password ? '1.5px solid #ef4444' : '1px solid #cbd5e1',
+                        backgroundColor: errors.password ? '#fef2f2' : '#ffffff',
+                        fontSize: '0.8rem', outline: 'none'
+                      }}
+                    />
+                    {errors.password && (
+                      <span style={{ color: '#ef4444', fontSize: '0.72rem', fontWeight: '500' }}>
+                        {errors.password}
+                      </span>
+                    )}
+                  </>
                 )}
               </div>
 
