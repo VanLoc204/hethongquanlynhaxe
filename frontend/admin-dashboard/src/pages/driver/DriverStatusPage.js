@@ -548,7 +548,7 @@ const DriverStatusPage = ({ setActiveTab }) => {
             <h1 style={{ fontSize: '1rem', fontWeight: '800', color: '#0f172a', margin: 0, letterSpacing: '-0.2px', lineHeight: 1.25 }}>
               Cập Nhật Lộ Trình &amp; Tiến Độ Xe
             </h1>
-            
+
             {/* Hàng thông tin chi tiết: Tuyến, Giờ, Xe, Phụ xe dạng tags/badges thanh thoát */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap', marginTop: '6px', fontSize: '0.72rem' }}>
               <span style={{ fontWeight: '700', color: '#2563eb', background: '#eff6ff', padding: '2px 7px', borderRadius: '4px', border: '1px solid #bfdbfe' }}>
@@ -854,10 +854,10 @@ const DriverStatusPage = ({ setActiveTab }) => {
 
         {/* Khối nội dung 2 cột: Cột trái (Thao tác) - Cột phải (Timeline) */}
         <div className="status-content-grid">
-          
+
           {/* CỘT TRÁI: THAO TÁC CẬP NHẬT HÀNH TRÌNH */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            
+
             {/* Box nổi bật điểm đến tiếp theo */}
             <div style={{
               padding: '1.15rem 1.25rem',
@@ -881,8 +881,8 @@ const DriverStatusPage = ({ setActiveTab }) => {
                   {isCompleted
                     ? 'TRẠNG THÁI CHUYẾN'
                     : (isNotStarted
-                        ? 'ĐIỂM BẮT ĐẦU KHỞI HÀNH'
-                        : (isLastUpdateStep ? 'BẾN ĐÍCH (ĐIỂM CUỐI)' : `ĐIỂM ĐẾN TIẾP THEO (TRẠM ${currentStopIndex + 2})`))}
+                      ? 'ĐIỂM BẮT ĐẦU KHỞI HÀNH'
+                      : (isLastUpdateStep ? 'BẾN ĐÍCH (ĐIỂM CUỐI)' : `ĐIỂM ĐẾN TIẾP THEO (TRẠM ${currentStopIndex + 2})`))}
                 </span>
 
                 {/* Badge khoảng cách */}
@@ -918,7 +918,7 @@ const DriverStatusPage = ({ setActiveTab }) => {
                 {isCompleted ? 'Hành Trình Đã Hoàn Thành An Toàn' : (nextStop?.location || 'Bến xuất phát')}
               </h3>
 
-              <p 
+              <p
                 title={nextStop?.address || ''}
                 style={{
                   margin: 0,
