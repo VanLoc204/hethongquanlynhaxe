@@ -784,12 +784,25 @@ exports.endShift = async (req, res) => {
 
     // Đồng bộ vào bảng Attendance (Chuẩn 3NF)
     try {
-      const dayStart = new Date(endTime.getFullYear(), endTime.getMonth(), endTime.getDate());
-      const diffMs = endTime - (session.startTime || endTime);
+      const refTime = session.startTime || endTime;
+      const dayStart = new Date(refTime.getFullYear(), refTime.getMonth(), refTime.getDate());
+      const diffMs = endTime - refTime;
       const totalHours = parseFloat((Math.max(0, diffMs) / 3600000).toFixed(2));
 
       const att = await Attendance.findOneAndUpdate(
-        { userId: session.userId, date: dayStart, status: 'active' },
+        { userId: session.userId, status: 'active' },
+        {
+          $set: {
+            checkOutTime: endTime,
+            status: 'closed',
+            totalHours,
+            checkOutPhoto: checkOutPhoto || null,
+            note: finalNote ? `Đóng ca quầy. ${finalNote}` : 'Đã hoàn tất ca trực quầy vé'
+          }
+        },
+        { sort: { checkInTime: -1, date: -1 }, new: true }
+      ) || await Attendance.findOneAndUpdate(
+        { userId: session.userId, date: dayStart },
         {
           $set: {
             checkOutTime: endTime,
@@ -803,6 +816,9 @@ exports.endShift = async (req, res) => {
       );
 
       if (att) {
+        const expectedEndingCash = (session.initialCash || 0) + (session.cashRevenue || 0) - (session.refundCash || 0);
+        const discrepancy = (session.initialCash || 0) - (session.expectedInitialCash || 0);
+
         await AgentAttendance.findOneAndUpdate(
           { attendanceId: att._id },
           {
@@ -823,8 +839,8 @@ exports.endShift = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: isEarlyClose
-        ? `Đã ghi nhận đóng ca sớm (lý do: ${earlyCloseReason || notes || 'Có việc đột xuất'}). Hoàn tất chốt ca.`
+      message: earlyCloseReason
+        ? `Đã ghi nhận đóng ca sớm (lý do: ${earlyCloseReason}). Hoàn tất chốt ca.`
         : 'Chốt ca trực và hoàn tất đối soát doanh thu thành công.',
       session
     });
