@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef, useContext, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useContext, useCallback, useMemo } from 'react';
 import API_BASE_URL from '../../config/api';
 import { AuthContext } from '../../context/AuthContext';
 import AutoFaceEnrollModal from '../../components/AutoFaceEnrollModal';
@@ -65,9 +65,7 @@ const AgentAttendancePage = ({ setActiveTab }) => {
   const [discrepancyNote, setDiscrepancyNote] = useState('');
   const [notes, setNotes] = useState('');
 
-  // Trạng thái Tạm Khóa Quầy / Nghỉ Giữa Ca
-  const [showPauseModal, setShowPauseModal] = useState(false);
-  const [pauseReasonInput, setPauseReasonInput] = useState('Nghỉ trưa / Giải lao giữa ca');
+  // Trạng thái Mở Khóa Quầy / Lịch trực
   const [unlockPassword, setUnlockPassword] = useState('');
   const [unlockMethod, setUnlockMethod] = useState('password'); // 'password' or 'face'
   const [scheduledShift, setScheduledShift] = useState(null);
@@ -487,34 +485,7 @@ const AgentAttendancePage = ({ setActiveTab }) => {
     }
   };
 
-  // 8. Tạm Khóa Quầy / Nghỉ Giữa Ca (Không kết toán két tiền)
-  const handlePauseShift = async (reason) => {
-    setActionLoading(true);
-    try {
-      const res = await fetch(`${API_BASE}/users/shift/pause`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ reason: reason || pauseReasonInput || 'Tạm khóa quầy / Nghỉ giữa ca' })
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setSession(data.session);
-        setShowPauseModal(false);
-        showToast('Quầy vé đã được tạm khóa an toàn. Bạn có thể yên tâm nghỉ ngơi.', 'success');
-      } else {
-        showToast(data.message || 'Không thể tạm khóa ca trực.', 'error');
-      }
-    } catch (err) {
-      showToast('Lỗi máy chủ khi tạm khóa ca trực.', 'error');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  // 9. Mở Khóa Quầy Sau Khi Tạm Nghỉ (Mật khẩu hoặc Face ID)
+  // 8. Mở Khóa Quầy Sau Khi Tạm Nghỉ (Mật khẩu hoặc Face ID)
   const handleResumeShift = async () => {
     setActionLoading(true);
     try {
@@ -1059,120 +1030,6 @@ const AgentAttendancePage = ({ setActiveTab }) => {
                   </div>
                 </div>
               </div>
-
-              {/* KHU VỰC ĐIỀU HÀNH CA: TẠM KHÓA QUẦY & CHỐT CA */}
-              <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                <div style={{ fontSize: '0.82rem', fontWeight: '800', color: '#0f172a' }}>
-                  Quản Lý Ca Làm Việc & Bàn Giao Quầy Vé
-                </div>
-
-                {/* THẺ TẠM KHÓA QUẦY ĐỂ ĐI ĂN TRƯA HOẶC NGHỈ GIỮA CA */}
-                <div style={{
-                  background: session.isPaused ? '#fef2f2' : '#fefce8',
-                  border: `1px solid ${session.isPaused ? '#fecaca' : '#fef08a'}`,
-                  borderRadius: '8px',
-                  padding: '10px 12px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '12px'
-                }}>
-                  <div>
-                    <div style={{ fontSize: '0.78rem', fontWeight: '800', color: session.isPaused ? '#991b1b' : '#854d0e' }}>
-                      {session.isPaused ? 'Quầy Vé Đang Tạm Khóa An Toàn' : 'Tạm Khóa Quầy (Đi Ăn Trưa / Nghỉ Giữa Ca)'}
-                    </div>
-                    <div style={{ fontSize: '0.68rem', color: session.isPaused ? '#b91c1c' : '#a16207' }}>
-                      {session.isPaused
-                        ? `Đã tạm khóa lúc ${new Date(session.pausedAt).toLocaleTimeString('vi-VN')} (${pauseTimer || 'vừa tạm khóa'}). Dữ liệu két tiền và phiên trực được bảo vệ tuyệt đối.`
-                        : 'Giữ nguyên phiên làm việc và số dư két tiền. Không cần đóng ca hay đối soát lại.'}
-                    </div>
-                  </div>
-                  {session.isPaused ? (
-                    <button
-                      type="button"
-                      onClick={() => setUnlockMethod('password')}
-                      style={{
-                        background: '#16a34a',
-                        color: '#ffffff',
-                        border: 'none',
-                        borderRadius: '6px',
-                        padding: '0.45rem 0.85rem',
-                        fontSize: '0.75rem',
-                        fontWeight: '800',
-                        cursor: 'pointer',
-                        whiteSpace: 'nowrap'
-                      }}
-                    >
-                      Mở Khóa Quầy
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setShowPauseModal(true)}
-                      disabled={actionLoading}
-                      style={{
-                        background: '#d97706',
-                        color: '#ffffff',
-                        border: 'none',
-                        borderRadius: '6px',
-                        padding: '0.45rem 0.85rem',
-                        fontSize: '0.75rem',
-                        fontWeight: '800',
-                        cursor: 'pointer',
-                        whiteSpace: 'nowrap'
-                      }}
-                    >
-                      Tạm Khóa Quầy
-                    </button>
-                  )}
-                </div>
-
-                {/* ĐIỀU HƯỚNG TÁC NGHIỆP: BÁN VÉ HOẶC SANG TRANG TỔNG KẾT ĐÓNG CA */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', marginTop: '6px' }}>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab ? setActiveTab('booking') : (window.location.href = '/agent/booking')}
-                    style={{
-                      padding: '0.75rem',
-                      borderRadius: '8px',
-                      border: 'none',
-                      background: '#2563eb',
-                      color: '#ffffff',
-                      fontSize: '0.82rem',
-                      fontWeight: '800',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '6px',
-                      boxShadow: '0 2px 4px rgba(37,99,235,0.2)'
-                    }}
-                  >
-                    🎫 Bắt Đầu Bán Vé Tại Quầy
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab ? setActiveTab('shift-summary') : (window.location.href = '/agent/shift-summary')}
-                    style={{
-                      padding: '0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      background: '#ffffff',
-                      color: '#0f172a',
-                      fontSize: '0.82rem',
-                      fontWeight: '800',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '6px'
-                    }}
-                  >
-                    📊 Tổng Kết & Đóng Ca
-                  </button>
-                </div>
-              </div>
             </div>
           ) : (
             /* TRƯỜNG HỢP: CHƯA MỞ CA TRỰC */
@@ -1609,129 +1466,6 @@ const AgentAttendancePage = ({ setActiveTab }) => {
           </div>
         )}
       </div>
-
-      {/* ========================================================= */}
-      {/* MODAL 1: XÁC NHẬN TẠM KHÓA QUẦY (NGHỈ GIỮA CA)           */}
-      {/* ========================================================= */}
-      {showPauseModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(15, 23, 42, 0.65)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '1rem',
-          backdropFilter: 'blur(3px)'
-        }}>
-          <div style={{
-            background: '#ffffff',
-            borderRadius: '12px',
-            maxWidth: '460px',
-            width: '100%',
-            padding: '1.5rem',
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '1.25rem', color: '#d97706', fontWeight: '800' }}>[!]</span>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '800', color: '#0f172a' }}>
-                Tạm Khóa Quầy (Nghỉ Giữa Ca)
-              </h3>
-            </div>
-
-            <p style={{ margin: 0, fontSize: '0.8rem', color: '#475569', lineHeight: '1.45' }}>
-              Hệ thống sẽ tạm khóa màn hình làm việc để bạn đi ăn trưa hoặc giải lao giữa ca. Số dư két tiền và phiên trực hiện tại được bảo lưu nguyên vẹn, không cần chốt nộp két hay mở lại ca.
-            </p>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '700', color: '#334155', marginBottom: '4px' }}>
-                Lý do tạm khóa quầy:
-              </label>
-              <div style={{ display: 'flex', gap: '6px', marginBottom: '8px', flexWrap: 'wrap' }}>
-                {['Nghỉ trưa / Ăn trưa', 'Nghỉ giải lao giữa ca (30p)', 'Rời quầy việc nội bộ'].map(opt => (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => setPauseReasonInput(opt)}
-                    style={{
-                      padding: '4px 8px',
-                      borderRadius: '6px',
-                      fontSize: '0.7rem',
-                      fontWeight: '700',
-                      border: `1px solid ${pauseReasonInput === opt ? '#2563eb' : '#cbd5e1'}`,
-                      background: pauseReasonInput === opt ? '#eff6ff' : '#ffffff',
-                      color: pauseReasonInput === opt ? '#1d4ed8' : '#475569',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    {opt}
-                  </button>
-                ))}
-              </div>
-              <input
-                type="text"
-                value={pauseReasonInput}
-                onChange={(e) => setPauseReasonInput(e.target.value)}
-                placeholder="Nhập lý do cụ thể..."
-                style={{
-                  width: '100%',
-                  padding: '0.5rem 0.75rem',
-                  borderRadius: '6px',
-                  border: '1px solid #cbd5e1',
-                  fontSize: '0.8rem',
-                  boxSizing: 'border-box'
-                }}
-              />
-            </div>
-
-            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '4px' }}>
-              <button
-                type="button"
-                onClick={() => setShowPauseModal(false)}
-                disabled={actionLoading}
-                style={{
-                  padding: '0.55rem 1rem',
-                  borderRadius: '6px',
-                  border: '1px solid #cbd5e1',
-                  background: '#f8fafc',
-                  color: '#475569',
-                  fontSize: '0.8rem',
-                  fontWeight: '700',
-                  cursor: 'pointer'
-                }}
-              >
-                Hủy bỏ
-              </button>
-              <button
-                type="button"
-                onClick={() => handlePauseShift(pauseReasonInput)}
-                disabled={actionLoading}
-                style={{
-                  padding: '0.55rem 1.25rem',
-                  borderRadius: '6px',
-                  border: 'none',
-                  background: '#d97706',
-                  color: '#ffffff',
-                  fontSize: '0.8rem',
-                  fontWeight: '800',
-                  cursor: 'pointer'
-                }}
-              >
-                {actionLoading ? 'Đang khóa...' : 'Xác nhận Tạm Khóa'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-
 
       {/* ========================================================= */}
       {/* OVERLAY: MÀN HÌNH KHÓA AN TOÀN KHI SESSION ĐANG TẠM KHÓA  */}
