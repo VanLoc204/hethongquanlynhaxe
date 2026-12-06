@@ -171,9 +171,17 @@ exports.getTargets = async (req, res) => {
     if (!target.counterTarget) target.counterTarget = Math.round((target.revenueTarget || 200000000) * 0.7);
     if (!target.onlineTarget) target.onlineTarget = Math.round((target.revenueTarget || 200000000) * 0.3);
 
-    // 2. Query date bounds for the selected month
-    const startDate = new Date(year, month - 1, 1, 0, 0, 0, 0);
-    const endDate = new Date(year, month, 0, 23, 59, 59, 999);
+    // 2. Query date bounds (Hỗ trợ lọc tùy chọn từ ngày đến ngày hoặc mặc định theo tháng/năm)
+    let startDate = new Date(year, month - 1, 1, 0, 0, 0, 0);
+    let endDate = new Date(year, month, 0, 23, 59, 59, 999);
+    if (req.query.startDate && req.query.endDate) {
+      const parsedStart = new Date(`${req.query.startDate}T00:00:00.000+07:00`);
+      const parsedEnd = new Date(`${req.query.endDate}T23:59:59.999+07:00`);
+      if (!isNaN(parsedStart.getTime()) && !isNaN(parsedEnd.getTime())) {
+        startDate = parsedStart;
+        endDate = parsedEnd;
+      }
+    }
 
     // 3. Query all trips in the month with Route and Bus populated
     const trips = await Trip.find({
