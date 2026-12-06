@@ -11,6 +11,7 @@ const pricingRoutes = require('./routes/pricingRoutes');
 const chatRoutes = require('./routes/chatRoutes');
 const systemRoutes = require('./routes/systemRoutes');
 const { systemLogger } = require('./middlewares/systemLogger');
+const { apiCacheMiddleware } = require('./middlewares/apiCache');
 
 const targetRoutes = require('./routes/targetRoutes');
 const promotionRoutes = require('./routes/promotionRoutes');
@@ -26,7 +27,14 @@ app.locals.serverBootId = SERVER_BOOT_ID;
 
 // Global Middlewares
 app.set('trust proxy', 1);
-app.use(compression());
+app.use(compression({
+  filter: (req, res) => {
+    if (req.headers.accept && req.headers.accept.includes('text/event-stream')) {
+      return false;
+    }
+    return compression.filter(req, res);
+  }
+}));
 // CORS: Cho phép frontend từ localhost (dev) và từ host production (Render/Vercel)
 const allowedOrigins = [
   'http://localhost:3000',
@@ -57,6 +65,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use(systemLogger);
+app.use(apiCacheMiddleware);
 app.use('/face-models', express.static(path.join(__dirname, 'public/face-models')));
 
 // Root & Health check endpoints (hỗ trợ Render probe/UptimeRobot/Docker/Trình duyệt)

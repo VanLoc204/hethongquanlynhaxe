@@ -9,6 +9,7 @@ const GmTargetsPage = () => {
   const [month, setMonth] = useState(new Date().getMonth() + 1);
   const [year, setYear] = useState(new Date().getFullYear());
   const [branchFilter, setBranchFilter] = useState('all');
+  const [filterMode, setFilterMode] = useState('month'); // 'month' | 'custom'
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
 
@@ -55,7 +56,7 @@ const GmTargetsPage = () => {
     setError('');
     setSuccess('');
     try {
-      const dateQuery = (fromDate && toDate) ? `&startDate=${fromDate}&endDate=${toDate}` : '';
+      const dateQuery = (filterMode === 'custom' && fromDate && toDate) ? `&startDate=${fromDate}&endDate=${toDate}` : '';
       const res = await fetch(`${API_BASE}/targets?month=${month}&year=${year}&branchId=${branchFilter}${dateQuery}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -94,9 +95,10 @@ const GmTargetsPage = () => {
 
   useEffect(() => {
     if (token) {
+      if (filterMode === 'custom' && (!fromDate || !toDate)) return;
       fetchTargets();
     }
-  }, [token, month, year, branchFilter, fromDate, toDate]);
+  }, [token, month, year, branchFilter, filterMode, fromDate, toDate]);
 
   const handleSaveTarget = async (e) => {
     e.preventDefault();
@@ -188,70 +190,91 @@ const GmTargetsPage = () => {
             </select>
           </div>
 
-          {/* Month & Year Selectors */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: '600' }}>Kỳ:</span>
-            <select
-              value={month}
-              onChange={(e) => setMonth(Number(e.target.value))}
+          {/* Filter Mode Toggle: Theo Kỳ vs Tùy chọn ngày */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: '#f1f5f9', padding: '3px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+            <button
+              type="button"
+              onClick={() => { setFilterMode('month'); setFromDate(''); setToDate(''); }}
               style={{
-                padding: '7px 12px', fontSize: '0.825rem', border: '1px solid #cbd5e1',
-                borderRadius: '8px', background: '#ffffff', color: '#0f172a', fontWeight: '700', outline: 'none'
+                padding: '5px 12px', fontSize: '0.78rem', borderRadius: '6px', border: 'none', cursor: 'pointer', fontWeight: '700',
+                background: filterMode === 'month' ? '#2563eb' : 'transparent',
+                color: filterMode === 'month' ? '#ffffff' : '#475569'
               }}
             >
-              {[...Array(12)].map((_, i) => (
-                <option key={i + 1} value={i + 1}>Tháng {String(i + 1).padStart(2, '0')}</option>
-              ))}
-            </select>
-
-            <select
-              value={year}
-              onChange={(e) => setYear(Number(e.target.value))}
+              Theo Kỳ
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFilterMode('custom');
+                if (!fromDate) setFromDate(`${year}-${String(month).padStart(2, '0')}-01`);
+                if (!toDate) setToDate(new Date().toISOString().slice(0, 10));
+              }}
               style={{
-                padding: '7px 12px', fontSize: '0.825rem', border: '1px solid #cbd5e1',
-                borderRadius: '8px', background: '#ffffff', color: '#0f172a', fontWeight: '700', outline: 'none'
+                padding: '5px 12px', fontSize: '0.78rem', borderRadius: '6px', border: 'none', cursor: 'pointer', fontWeight: '700',
+                background: filterMode === 'custom' ? '#2563eb' : 'transparent',
+                color: filterMode === 'custom' ? '#ffffff' : '#475569'
               }}
             >
-              <option value={2026}>Năm 2026</option>
-              <option value={2027}>Năm 2027</option>
-            </select>
+              Tùy chọn ngày
+            </button>
           </div>
 
-          {/* Custom Date Range Filter (Từ ngày - Đến ngày) */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: '600' }}>Từ:</span>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              style={{
-                padding: '6px 10px', fontSize: '0.8rem', border: '1px solid #cbd5e1',
-                borderRadius: '8px', background: '#ffffff', color: '#0f172a', fontWeight: '600', outline: 'none'
-              }}
-            />
-            <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: '600' }}>Đến:</span>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              style={{
-                padding: '6px 10px', fontSize: '0.8rem', border: '1px solid #cbd5e1',
-                borderRadius: '8px', background: '#ffffff', color: '#0f172a', fontWeight: '600', outline: 'none'
-              }}
-            />
-            {(fromDate || toDate) && (
-              <button
-                type="button"
-                onClick={() => { setFromDate(''); setToDate(''); }}
+          {/* Month & Year Selectors (chỉ hiện khi chọn Theo Kỳ) */}
+          {filterMode === 'month' && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <select
+                value={month}
+                onChange={(e) => setMonth(Number(e.target.value))}
                 style={{
-                  padding: '6px 10px', fontSize: '0.75rem', border: '1px solid #cbd5e1',
-                  borderRadius: '8px', background: '#f8fafc', color: '#475569', fontWeight: '700', cursor: 'pointer'
+                  padding: '7px 12px', fontSize: '0.825rem', border: '1px solid #cbd5e1',
+                  borderRadius: '8px', background: '#ffffff', color: '#0f172a', fontWeight: '700', outline: 'none'
                 }}
               >
-                Xóa ngày
-              </button>
-            )}
-          </div>
+                {[...Array(12)].map((_, i) => (
+                  <option key={i + 1} value={i + 1}>Tháng {String(i + 1).padStart(2, '0')}</option>
+                ))}
+              </select>
+
+              <select
+                value={year}
+                onChange={(e) => setYear(Number(e.target.value))}
+                style={{
+                  padding: '7px 12px', fontSize: '0.825rem', border: '1px solid #cbd5e1',
+                  borderRadius: '8px', background: '#ffffff', color: '#0f172a', fontWeight: '700', outline: 'none'
+                }}
+              >
+                <option value={2026}>Năm 2026</option>
+                <option value={2027}>Năm 2027</option>
+              </select>
+            </div>
+          )}
+
+          {/* Custom Date Range Filter (chỉ hiện khi chọn Tùy chọn ngày) */}
+          {filterMode === 'custom' && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: '600' }}>Từ:</span>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                style={{
+                  padding: '6px 10px', fontSize: '0.8rem', border: '1px solid #cbd5e1',
+                  borderRadius: '8px', background: '#ffffff', color: '#0f172a', fontWeight: '600', outline: 'none'
+                }}
+              />
+              <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: '600' }}>Đến:</span>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                style={{
+                  padding: '6px 10px', fontSize: '0.8rem', border: '1px solid #cbd5e1',
+                  borderRadius: '8px', background: '#ffffff', color: '#0f172a', fontWeight: '600', outline: 'none'
+                }}
+              />
+            </div>
+          )}
 
           <button
             onClick={fetchTargets}
@@ -276,7 +299,7 @@ const GmTargetsPage = () => {
         <div>
           Đang xem dữ liệu: <strong style={{ color: '#0f172a' }}>{getBranchFilterLabel()}</strong> - Kỳ hoạt động:{' '}
           <strong style={{ color: '#0f172a' }}>
-            {fromDate && toDate
+            {filterMode === 'custom' && fromDate && toDate
               ? `Từ ${fromDate.split('-').reverse().join('/')} đến ${toDate.split('-').reverse().join('/')}`
               : `Tháng ${String(month).padStart(2, '0')}/${year}`}
           </strong>
