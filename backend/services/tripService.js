@@ -590,10 +590,10 @@ class TripService {
 
     const tripIds = trips.map(t => t._id);
 
-    // Tải một lần toàn bộ pricing rules và bookings (Gom truy vấn tránh N+1)
+    // Tải một lần toàn bộ pricing rules và bookings đã thanh toán / xác nhận (Gom truy vấn tránh N+1)
     const [activeRules, allBookings] = await Promise.all([
       mongoose.connection.db.collection('pricingrules').find({ isActive: true }).toArray().catch(() => []),
-      bookingRepository.find({ tripId: { $in: tripIds }, status: { $ne: 'cancelled' } }).catch(() => [])
+      bookingRepository.find({ tripId: { $in: tripIds }, status: { $in: ['paid', 'confirmed'] } }).catch(() => [])
     ]);
 
     // Gom nhóm bookings theo tripId trong RAM (tốc độ O(1))
