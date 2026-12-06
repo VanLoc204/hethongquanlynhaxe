@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import API_BASE_URL from '../../config/api';
 import { AuthContext } from '../../context/AuthContext';
 
@@ -9,6 +9,8 @@ const GmTargetsPage = () => {
   const [month, setMonth] = useState(new Date().getMonth() + 1);
   const [year, setYear] = useState(new Date().getFullYear());
   const [branchFilter, setBranchFilter] = useState('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -53,7 +55,8 @@ const GmTargetsPage = () => {
     setError('');
     setSuccess('');
     try {
-      const res = await fetch(`${API_BASE}/targets?month=${month}&year=${year}&branchId=${branchFilter}`, {
+      const dateQuery = (fromDate && toDate) ? `&startDate=${fromDate}&endDate=${toDate}` : '';
+      const res = await fetch(`${API_BASE}/targets?month=${month}&year=${year}&branchId=${branchFilter}${dateQuery}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await res.json();
@@ -93,7 +96,7 @@ const GmTargetsPage = () => {
     if (token) {
       fetchTargets();
     }
-  }, [token, month, year, branchFilter]);
+  }, [token, month, year, branchFilter, fromDate, toDate]);
 
   const handleSaveTarget = async (e) => {
     e.preventDefault();
@@ -214,6 +217,42 @@ const GmTargetsPage = () => {
             </select>
           </div>
 
+          {/* Custom Date Range Filter (Từ ngày - Đến ngày) */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: '600' }}>Từ:</span>
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              style={{
+                padding: '6px 10px', fontSize: '0.8rem', border: '1px solid #cbd5e1',
+                borderRadius: '8px', background: '#ffffff', color: '#0f172a', fontWeight: '600', outline: 'none'
+              }}
+            />
+            <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: '600' }}>Đến:</span>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              style={{
+                padding: '6px 10px', fontSize: '0.8rem', border: '1px solid #cbd5e1',
+                borderRadius: '8px', background: '#ffffff', color: '#0f172a', fontWeight: '600', outline: 'none'
+              }}
+            />
+            {(fromDate || toDate) && (
+              <button
+                type="button"
+                onClick={() => { setFromDate(''); setToDate(''); }}
+                style={{
+                  padding: '6px 10px', fontSize: '0.75rem', border: '1px solid #cbd5e1',
+                  borderRadius: '8px', background: '#f8fafc', color: '#475569', fontWeight: '700', cursor: 'pointer'
+                }}
+              >
+                Xóa ngày
+              </button>
+            )}
+          </div>
+
           <button
             onClick={fetchTargets}
             disabled={loading}
@@ -235,7 +274,12 @@ const GmTargetsPage = () => {
         borderRadius: '0 8px 8px 0', fontSize: '0.825rem', color: '#334155', display: 'flex', justifyContent: 'space-between', alignItems: 'center'
       }}>
         <div>
-          Đang xem dữ liệu: <strong style={{ color: '#0f172a' }}>{getBranchFilterLabel()}</strong> - Kỳ hoạt động: <strong style={{ color: '#0f172a' }}>Tháng {String(month).padStart(2, '0')}/{year}</strong>
+          Đang xem dữ liệu: <strong style={{ color: '#0f172a' }}>{getBranchFilterLabel()}</strong> - Kỳ hoạt động:{' '}
+          <strong style={{ color: '#0f172a' }}>
+            {fromDate && toDate
+              ? `Từ ${fromDate.split('-').reverse().join('/')} đến ${toDate.split('-').reverse().join('/')}`
+              : `Tháng ${String(month).padStart(2, '0')}/${year}`}
+          </strong>
         </div>
         <div style={{ fontSize: '0.775rem', color: '#64748b' }}>
           Tổng số chuyến khởi hành: <strong style={{ color: '#0f172a' }}>{actualData.totalTrips || 0} chuyến</strong>

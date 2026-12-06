@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import API_BASE_URL from '../../config/api';
 import { AuthContext } from '../../context/AuthContext';
 
@@ -49,7 +49,7 @@ const exportComprehensiveReportToExcel = ({
       const bus = `"${(t.busId?.plateNumber || 'N/A').replace(/"/g, '""')}"`;
       const seatsSold = t.bookedSeats?.length || 0;
       const totalCap = t.busId?.totalSeats || 40;
-      const tripRev = seatsSold * (t.price || 0);
+      const tripRev = (t.actualRevenue != null && t.actualRevenue > 0) ? t.actualRevenue : (seatsSold * (t.price || 0));
       csvContent += `${i + 1},${t._id || ''},${routeStr},${depTime},${driver},${assistant},${bus},${seatsSold}/${totalCap},${tripRev}\n`;
     });
   } else if (department === 'ops') {
@@ -556,7 +556,7 @@ const GmReportsPage = () => {
     filteredTrips.forEach(t => {
       const tix = t.bookedSeats?.length || 0;
       tripTixSum += tix;
-      tripRevSum += tix * (t.price || 0);
+      tripRevSum += (t.actualRevenue != null && t.actualRevenue > 0) ? t.actualRevenue : (tix * (t.price || 0));
     });
 
     const totalRevenue = tripRevSum;
@@ -735,7 +735,7 @@ const GmReportsPage = () => {
       const tripTickets = trip.bookedSeats?.length || 0;
       const tripCap = trip.busId?.totalSeats || 44;
       const tripPrice = trip.price || 0;
-      const tripRev = tripTickets * tripPrice;
+      const tripRev = (trip.actualRevenue != null && trip.actualRevenue > 0) ? trip.actualRevenue : (tripTickets * tripPrice);
 
       revSum += tripRev;
       tixSum += tripTickets;
