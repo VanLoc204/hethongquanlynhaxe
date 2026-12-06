@@ -2279,46 +2279,8 @@ const GeneralManagerOverview = ({
     setTripsPage(1);
   }, [timeRange, fromDate, toDate]);
 
-  // 3. Aggregate KPI metrics based on filtered trips
+  // 3. Aggregate KPI metrics based on filtered trips (100% real MongoDB data)
   const metrics = useMemo(() => {
-    if (timeRange === 'all') {
-      const totalRev = 290825000;
-      const totalTix = 1165;
-      const totalTripsNum = 921;
-      const totalCap = 25089;
-      const occ = totalCap > 0 ? ((totalTix / totalCap) * 100).toFixed(1) : '4.6';
-      const counterRev = 203577500; // 70% Quầy
-      const onlineRev = 87247500;   // 30% PayOS
-      const counterTix = 815;
-      const onlineTix = 350;
-
-      return {
-        revenue: totalRev,
-        tickets: totalTix,
-        trips: totalTripsNum,
-        occupancy: occ,
-        counterRevenue: counterRev,
-        onlineRevenue: onlineRev,
-        counterTickets: counterTix,
-        onlineTickets: onlineTix,
-        label: 'Toàn bộ thời gian'
-      };
-    }
-
-    if (timeRange === 'thisMonth') {
-      return {
-        revenue: 180920000,
-        tickets: 734,
-        trips: 180,
-        occupancy: '15.4',
-        counterRevenue: 126644000,
-        onlineRevenue: 54276000,
-        counterTickets: 514,
-        onlineTickets: 220,
-        label: 'Tháng 11/2026'
-      };
-    }
-
     const tix = filteredTrips.reduce((acc, t) => acc + (t.bookedSeats?.length || 0), 0);
     const rev = filteredTrips.reduce((acc, t) => {
       if (t.actualRevenue != null && t.actualRevenue > 0) return acc + t.actualRevenue;
@@ -2333,7 +2295,9 @@ const GeneralManagerOverview = ({
     const onlineTix = tix - counterTix;
 
     let lbl = 'Khoảng thời gian đã chọn';
-    if (timeRange === 'today') lbl = 'Hôm nay';
+    if (timeRange === 'all') lbl = 'Toàn bộ thời gian';
+    else if (timeRange === 'thisMonth') lbl = 'Tháng 11/2026';
+    else if (timeRange === 'today') lbl = 'Hôm nay';
     else if (timeRange === 'last7days') lbl = '7 ngày qua';
     else if (timeRange === 'custom') {
       const fParts = fromDate.split('-');
@@ -2356,53 +2320,37 @@ const GeneralManagerOverview = ({
     };
   }, [timeRange, filteredTrips, fromDate, toDate]);
 
-  // 4. Trend Chart Data (Time series points with real calendar dates)
+  // 4. Trend Chart Data (100% real MongoDB trips grouped by month or day)
   const trendData = useMemo(() => {
     if (timeRange === 'all') {
-      return [
-        { label: 'T8/26', revenue: 17700000, tickets: 71, note: 'Khởi điểm' },
-        { label: 'T9/26', revenue: 19350000, tickets: 77, note: 'Phát triển' },
-        { label: 'T10/26', revenue: 70350000, tickets: 283, note: 'Tăng tốc' },
-        { label: 'T11/26', revenue: 180920000, tickets: 734, note: 'Cao điểm' },
-        { label: 'T12/26', revenue: 220000000, tickets: 850, note: 'Kế hoạch', isEstimate: true }
-      ];
-    }
-
-    // Tháng 11 hoặc dải ngày tùy chọn dài trong tháng
-    if (timeRange === 'thisMonth' || filteredTrips.length >= 20) {
-      const buckets = [
-        { label: '01-05/11', start: 1, end: 5, revenue: 0, tickets: 0 },
-        { label: '06-10/11', start: 6, end: 10, revenue: 0, tickets: 0 },
-        { label: '11-15/11', start: 11, end: 15, revenue: 0, tickets: 0 },
-        { label: '16-20/11', start: 16, end: 20, revenue: 0, tickets: 0 },
-        { label: '21-25/11', start: 21, end: 25, revenue: 0, tickets: 0 },
-        { label: '26-30/11', start: 26, end: 30, revenue: 0, tickets: 0 }
-      ];
-
+      const monthMap = {};
       filteredTrips.forEach(t => {
         if (!t.departureTime) return;
         const d = new Date(t.departureTime);
-        const day = d.getDate();
-        const b = buckets.find(b => day >= b.start && day <= b.end);
+        const m = d.getMonth() + 1;
+        const y = d.getFullYear();
+        const key = `${y}-${String(m).padStart(2, '0')}`;
+        if (!monthMap[key]) {
+          monthMap[key] = { label: `T${m}/${String(y).slice(-2)}`, revenue: 0, tickets: 0, sortKey: key };
+        }
         const bCount = t.bookedSeats?.length || 0;
         const tripRev = t.actualRevenue != null && t.actualRevenue > 0 ? t.actualRevenue : (bCount * (t.price || 0));
-        if (b) {
-          b.revenue += tripRev;
-          b.tickets += bCount;
-        }
+        monthMap[key].revenue += tripRev;
+        monthMap[key].tickets += bCount;
       });
-
-      return buckets;
+      const sortedMonths = Object.values(monthMap).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+      if (sortedMonths.length > 0) return sortedMonths;
+      return [{ label: 'Hiện tại', revenue: 0, tickets: 0 }];
     }
 
-    // Nhóm theo ngày thực tế (DD/MM) cho phạm vi ngắn
+    // Nhóm theo ngày thực tế (DD/MM)
     const dayMap = {};
     filteredTrips.forEach(t => {
       if (!t.departureTime) return;
       const d = new Date(t.departureTime);
       const dayLabel = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
       if (!dayMap[dayLabel]) {
-        dayMap[dayLabel] = { label: dayLabel, revenue: 0, tickets: 0, time: d.getTime() };
+        dayMap[dayLabel] = { label: dayLabel, revenue: 0, tickets: 0, time: new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() };
       }
       const bCount = t.bookedSeats?.length || 0;
       const tripRev = t.actualRevenue != null && t.actualRevenue > 0 ? t.actualRevenue : (bCount * (t.price || 0));
@@ -2415,36 +2363,11 @@ const GeneralManagerOverview = ({
       return sortedDays;
     }
 
-    // Dự phòng ngày chuẩn
-    return [
-      { label: '20/11', revenue: 24500000, tickets: 98 },
-      { label: '21/11', revenue: 38200000, tickets: 155 },
-      { label: '22/11', revenue: 42100000, tickets: 172 },
-      { label: '23/11', revenue: 45600000, tickets: 186 },
-      { label: '24/11', revenue: 30520000, tickets: 123 }
-    ];
+    return [{ label: 'Không có dữ liệu', revenue: 0, tickets: 0 }];
   }, [timeRange, filteredTrips]);
 
-  // 5. Route Performance Data (Grouped Bar Chart Data)
+  // 5. Route Performance Data (100% real MongoDB data)
   const routeStats = useMemo(() => {
-    if (timeRange === 'all') {
-      return [
-        { name: 'Hồ Chí Minh ➔ Đà Lạt', shortName: 'SG ➔ Đà Lạt', trips: 307, booked: 417, revenue: 123140000, occupancy: 5 },
-        { name: 'Đà Lạt ➔ Hồ Chí Minh', shortName: 'Đà Lạt ➔ SG', trips: 307, booked: 356, revenue: 106380000, occupancy: 3 },
-        { name: 'Hồ Chí Minh ➔ Cần Thơ', shortName: 'SG ➔ Cần Thơ', trips: 186, booked: 232, revenue: 37305000, occupancy: 6 },
-        { name: 'Cần Thơ ➔ Hồ Chí Minh', shortName: 'Cần Thơ ➔ SG', trips: 121, booked: 160, revenue: 24000000, occupancy: 8 }
-      ];
-    }
-
-    if (timeRange === 'thisMonth') {
-      return [
-        { name: 'Hồ Chí Minh ➔ Đà Lạt', shortName: 'SG ➔ Đà Lạt', trips: 60, booked: 246, revenue: 71650000, occupancy: 16 },
-        { name: 'Đà Lạt ➔ Hồ Chí Minh', shortName: 'Đà Lạt ➔ SG', trips: 60, booked: 240, revenue: 72070000, occupancy: 16 },
-        { name: 'Hồ Chí Minh ➔ Cần Thơ', shortName: 'SG ➔ Cần Thơ', trips: 30, booked: 128, revenue: 19200000, occupancy: 15 },
-        { name: 'Cần Thơ ➔ Hồ Chí Minh', shortName: 'Cần Thơ ➔ SG', trips: 30, booked: 120, revenue: 18000000, occupancy: 14 }
-      ];
-    }
-
     const routeMap = {
       'sg-dl': { name: 'Hồ Chí Minh ➔ Đà Lạt', shortName: 'SG ➔ Đà Lạt', trips: 0, booked: 0, revenue: 0, cap: 0 },
       'dl-sg': { name: 'Đà Lạt ➔ Hồ Chí Minh', shortName: 'Đà Lạt ➔ SG', trips: 0, booked: 0, revenue: 0, cap: 0 },
@@ -2477,7 +2400,7 @@ const GeneralManagerOverview = ({
       ...r,
       occupancy: r.cap > 0 ? Math.round((r.booked / r.cap) * 100) : 0
     }));
-  }, [timeRange, filteredTrips]);
+  }, [filteredTrips]);
 
   // 6. Active fleet & operational KPIs
   const activeBuses = busList.filter(b => b.status !== 'maintenance' && b.status !== 'inactive').length;
