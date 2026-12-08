@@ -254,6 +254,48 @@ async function geocodeQuery(queryText) {
     return finalResult;
   }
 
+  // 4. Fallback trực tiếp sang Photon (OpenStreetMap) khi Gemini AI quá tải hoặc lỗi quota
+  try {
+    const photonQueries = [cleanQ, `${cleanQ}, Việt Nam`];
+    for (const pq of photonQueries) {
+      const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(pq)}&limit=5`;
+      const r = await fetch(url, {
+        headers: {
+          'Accept-Language': 'vi,en',
+          'User-Agent': 'SmartBusFleetManager/1.0 (contact@anbinhlines.vn)'
+        }
+      });
+      if (!r.ok) continue;
+      const data = await r.json();
+      const features = Array.isArray(data.features) ? data.features : [];
+      const vnFeature = features.find(f => {
+        const coords = f.geometry?.coordinates;
+        return coords && coords.length >= 2 && isWithinVietnam(parseFloat(coords[1]), parseFloat(coords[0]));
+      });
+      if (vnFeature) {
+        const coords = vnFeature.geometry.coordinates;
+        const p = vnFeature.properties || {};
+        const lat = parseFloat(parseFloat(coords[1]).toFixed(6));
+        const lng = parseFloat(parseFloat(coords[0]).toFixed(6));
+        const name = p.name || p.street || cleanQ;
+        const displayName = [name, p.street, p.district, p.city || p.state, 'Việt Nam'].filter(Boolean).join(', ');
+        const fallbackResult = {
+          lat,
+          lng,
+          name,
+          displayName,
+          tag: 'Bản đồ OpenStreetMap',
+          source: 'photon-fallback',
+          correctionMsg: `Đã định vị qua OpenStreetMap (Photon): ${displayName}`
+        };
+        geocodeCache.set(cacheKey, fallbackResult);
+        return fallbackResult;
+      }
+    }
+  } catch (photonErr) {
+    console.warn(`[Geocoding Service] Lỗi Photon fallback cho "${cleanQ}":`, photonErr.message);
+  }
+
   return null;
 }
 
