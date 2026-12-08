@@ -56,6 +56,30 @@ Bạn PHẢI trả về đúng định dạng JSON có cấu trúc sau:
 
 let model = null;
 
+const GEMINI_MODEL_CANDIDATES = [
+  'gemini-flash-lite-latest',
+  'gemini-2.5-flash',
+  'gemini-flash-latest',
+  'gemini-2.0-flash'
+];
+
+const createGeminiModelInstance = (modelName, { isStaff = false } = {}) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'fake-key' || apiKey.startsWith('YOUR_')) {
+    return null;
+  }
+  const genAI = new GoogleGenerativeAI(apiKey);
+  return genAI.getGenerativeModel({
+    model: modelName,
+    systemInstruction: isStaff ? STAFF_SYSTEM_INSTRUCTION : SYSTEM_INSTRUCTION,
+    generationConfig: {
+      responseMimeType: 'application/json',
+      temperature: isStaff ? 0.2 : 0.5,
+      maxOutputTokens: 2048
+    }
+  });
+};
+
 // Initialize Gemini Generative AI
 const initGemini = () => {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -66,17 +90,8 @@ const initGemini = () => {
   }
 
   try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    model = genAI.getGenerativeModel({
-      model: 'gemini-flash-lite-latest',
-      systemInstruction: SYSTEM_INSTRUCTION,
-      generationConfig: {
-        responseMimeType: 'application/json',
-        temperature: 0.5,
-        maxOutputTokens: 2048
-      }
-    });
-    console.log('[Gemini Service] Successfully initialized Google Gemini Flash Lite Latest.');
+    model = createGeminiModelInstance(GEMINI_MODEL_CANDIDATES[0], { isStaff: false });
+    console.log(`[Gemini Service] Successfully initialized ${GEMINI_MODEL_CANDIDATES[0]}.`);
     return model;
   } catch (error) {
     console.error('[Gemini Service] Error initializing Gemini Client:', error.message);
@@ -380,9 +395,25 @@ const getSystemDataContext = async (options = {}) => {
   }
 };
 
-// Fallback rule-based response generator for customer
-const getRuleBasedResponse = (userText) => {
+// Fallback rule-based response generator for customer (with live MongoDB trip lookup for booking cards)
+const getRuleBasedResponse = async (userText) => {
   const text = (userText || '').toLowerCase();
+
+  if (text.includes('hôm nay') && (text.includes('thứ mấy') || text.includes('ngày mấy') || text.includes('mấy giờ'))) {
+    const nowVnStr = new Date().toLocaleString('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      weekday: 'long',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+    return {
+      reply: `Dạ, hiện tại là ${nowVnStr} (giờ Việt Nam). Quý khách cần em hỗ trợ tra cứu chuyến xe hay đặt vé đi tuyến nào hôm nay ạ?`,
+      suggestedTripIds: []
+    };
+  }
 
   if (text.includes('voucher') || text.includes('khuyến mãi') || text.includes('giảm giá')) {
     return {
@@ -419,7 +450,105 @@ const getRuleBasedResponse = (userText) => {
     };
   }
 
-  if (text.includes('chuyến xe') || text.includes('chuyến nào') || text.includes('hôm nay') || text.includes('lịch trình') || text.includes('giờ chạy') || text.includes('giờ xuất bến') || text.includes('tuyến') || text.includes('đặt vé') || text.includes('giá vé')) {
+  const asksForTrips = text.includes('chuyến') || text.includes('tuyến') || text.includes('đặt vé') ||
+    text.includes('lịch') || text.includes('giờ chạy') || text.includes('giá vé') ||
+    text.includes('đà lạt') || text.includes('cần thơ') || text.includes('sài gòn') ||
+    text.includes('hồ chí minh') || text.includes('hôm nay') || text.includes('ngày mai');
+
+  if (asksForTrips) {
+    try {
+      const db = mongoose.connection.db;
+      if (db) {
+        const now = new Date();
+        const vnNow = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+        const vnY = vnNow.getUTCFullYear();
+        const vnM = vnNow.getUTCMonth();
+        const vnD = vnNow.getUTCDate();
+
+        const isTomorrow = text.includes('ngày mai');
+        const isToday = text.includes('hôm nay');
+
+        let rangeStart = now;
+        let rangeEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+        let dayLabel = 'sắp khởi hành';
+
+        if (isTomorrow) {
+          rangeStart = new Date(Date.UTC(vnY, vnM, vnD + 1, 0, 0, 0) - 7 * 60 * 60 * 1000);
+          rangeEnd = new Date(Date.UTC(vnY, vnM, vnD + 1, 23, 59, 59, 999) - 7 * 60 * 60 * 1000);
+          dayLabel = 'ngày mai';
+        } else if (isToday) {
+          rangeStart = now;
+          rangeEnd = new Date(Date.UTC(vnY, vnM, vnD, 23, 59, 59, 999) - 7 * 60 * 60 * 1000);
+          dayLabel = 'hôm nay';
+        }
+
+        const [routes, buses, rawTrips] = await Promise.all([
+          db.collection('routes').find({}).toArray(),
+          db.collection('buses').find({}).toArray(),
+          db.collection('trips').find({
+            departureTime: { $gte: rangeStart, $lte: rangeEnd },
+            journeyStatus: { $ne: 'cancelled' }
+          }).sort({ departureTime: 1 }).limit(30).toArray()
+        ]);
+
+        const routeMap = new Map(routes.map(r => [r._id.toString(), r]));
+        const busMap = new Map(buses.map(b => [b._id.toString(), b]));
+
+        // Lọc tuyến nếu khách chỉ định rõ Đà Lạt hoặc Cần Thơ
+        const wantDL = text.includes('đà lạt');
+        const wantCT = text.includes('cần thơ');
+        let matched = rawTrips.filter(t => {
+          const r = routeMap.get(t.routeId?.toString());
+          if (!r) return true;
+          const full = `${r.startPoint} ${r.endPoint}`.toLowerCase();
+          if (wantDL && !wantCT) return full.includes('đà lạt');
+          if (wantCT && !wantDL) return full.includes('cần thơ');
+          return true;
+        });
+
+        // Nếu hôm nay đã hết chuyến thì gợi ý tiếp ngày mai để khách vẫn có thẻ đặt vé
+        if (matched.length === 0 && isToday) {
+          const tmrStart = new Date(Date.UTC(vnY, vnM, vnD + 1, 0, 0, 0) - 7 * 60 * 60 * 1000);
+          const tmrEnd = new Date(Date.UTC(vnY, vnM, vnD + 1, 23, 59, 59, 999) - 7 * 60 * 60 * 1000);
+          const tmrTrips = await db.collection('trips').find({
+            departureTime: { $gte: tmrStart, $lte: tmrEnd },
+            journeyStatus: { $ne: 'cancelled' }
+          }).sort({ departureTime: 1 }).limit(15).toArray();
+          matched = tmrTrips;
+          dayLabel = 'ngày mai (do các chuyến hôm nay đã xuất bến hết)';
+        }
+
+        const topTrips = matched.slice(0, 6);
+        if (topTrips.length > 0) {
+          const lines = topTrips.map(t => {
+            const r = routeMap.get(t.routeId?.toString());
+            const b = busMap.get(t.busId?.toString());
+            const depStr = new Date(t.departureTime).toLocaleTimeString('vi-VN', {
+              timeZone: 'Asia/Ho_Chi_Minh',
+              hour: '2-digit',
+              minute: '2-digit'
+            });
+            const dateStr = new Date(t.departureTime).toLocaleDateString('vi-VN', {
+              timeZone: 'Asia/Ho_Chi_Minh',
+              day: '2-digit',
+              month: '2-digit'
+            });
+            const totalSeats = b?.totalSeats || 29;
+            const remain = Math.max(0, totalSeats - (t.bookedSeats || []).length);
+            const routeTitle = r ? `${r.startPoint} ➔ ${r.endPoint}` : 'An Bình Lines';
+            return `- ${routeTitle} | ${depStr} (${dateStr}) | ${b?.type || 'Xe khách'} | Giá: ${(t.price || 0).toLocaleString('vi-VN')}đ (Còn ${remain}/${totalSeats} chỗ)`;
+          });
+
+          return {
+            reply: `Dạ, dưới đây là các chuyến xe ${dayLabel} còn chỗ của An Bình Lines:\n${lines.join('\n')}\n\nQuý khách có thể bấm nút "Chọn chuyến" ở các thẻ bên dưới để đặt vé và chọn ghế ngay nhé!`,
+            suggestedTripIds: topTrips.map(t => t._id.toString())
+          };
+        }
+      }
+    } catch (fbErr) {
+      console.warn('[Gemini Fallback] Lỗi truy vấn chuyến thực tế:', fbErr.message);
+    }
+
     return {
       reply: 'Dạ, lịch trình các tuyến xe nổi bật hôm nay của An Bình Lines gồm có:\n• Tuyến TP. Hồ Chí Minh ⇄ Đà Lạt:\n  - Khởi hành: 06:30, 08:00, 13:00, 22:00, 23:30 hàng ngày\n  - Dòng xe: Limousine 9 phòng VIP & Giường nằm cao cấp\n  - Giá vé: 220.000 đ – 300.000 đ/vé\n• Tuyến TP. Hồ Chí Minh ⇄ Cần Thơ:\n  - Khởi hành: 07:00, 09:30, 14:00, 17:30 hàng ngày\n  - Dòng xe: Ghế ngồi 29 chỗ & Giường nằm\n  - Giá vé: 150.000 đ – 180.000 đ/vé\n\nQuý khách có thể bấm vào mục "Tìm chuyến" trên thanh menu để chọn ngày giờ và đặt vé trực tiếp có chọn chỗ ngồi nhé!',
       suggestedTripIds: []
@@ -545,12 +674,32 @@ const getChatResponse = async (history, newMessage, options = {}) => {
             ? `${dbContext}\n\nCÂU HỎI CỦA KHÁCH HÀNG: "${newMessage}"\n(Tuyệt đối không hiển thị mã ID chuyến xe hay MongoDB ObjectId trong trường reply.)`
             : newMessage);
 
-      const chatSession = activeModel.startChat({
-        history: geminiHistory
-      });
+      let rawText = null;
+      let lastApiErr = null;
+      for (const candidateName of GEMINI_MODEL_CANDIDATES) {
+        try {
+          const candidateModel = candidateName === GEMINI_MODEL_CANDIDATES[0]
+            ? activeModel
+            : createGeminiModelInstance(candidateName, { isStaff });
+          if (!candidateModel) continue;
+          const chatSession = candidateModel.startChat({
+            history: geminiHistory
+          });
+          const response = await chatSession.sendMessage(promptText);
+          rawText = response.response.text();
+          break;
+        } catch (modelErr) {
+          lastApiErr = modelErr;
+          const msg = modelErr.message || '';
+          const isRetryable = msg.includes('503') || msg.includes('429') || msg.includes('404') || msg.includes('high demand') || msg.includes('overloaded');
+          if (!isRetryable) throw modelErr;
+          console.warn(`[Gemini Service] Model ${candidateName} quá tải/không khả dụng, chuyển sang model dự phòng...`);
+        }
+      }
 
-      const response = await chatSession.sendMessage(promptText);
-      const rawText = response.response.text();
+      if (rawText === null) {
+        throw lastApiErr || new Error('All Gemini models unavailable');
+      }
 
       // Parse JSON from Gemini response
       let parsed = null;
@@ -579,11 +728,11 @@ const getChatResponse = async (history, newMessage, options = {}) => {
       };
     } catch (error) {
       console.error('[Gemini Service] API Error:', error.message);
-      return isStaff ? getStaffRuleBasedResponse(newMessage) : getRuleBasedResponse(newMessage);
+      return isStaff ? getStaffRuleBasedResponse(newMessage) : await getRuleBasedResponse(newMessage);
     }
   }
 
-  return isStaff ? getStaffRuleBasedResponse(newMessage) : getRuleBasedResponse(newMessage);
+  return isStaff ? getStaffRuleBasedResponse(newMessage) : await getRuleBasedResponse(newMessage);
 };
 
 // Executive AI Assistant for General Manager
