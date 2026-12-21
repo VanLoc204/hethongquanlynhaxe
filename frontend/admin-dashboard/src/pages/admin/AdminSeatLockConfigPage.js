@@ -82,7 +82,7 @@ const AdminSeatLockConfigPage = () => {
   };
 
   const formattedUpdatedAt = updatedAt
-    ? new Date(updatedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_ChiMinh' })
+    ? new Date(updatedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
     : 'Chưa từng chỉnh sửa (đang dùng mặc định)';
 
   return (
