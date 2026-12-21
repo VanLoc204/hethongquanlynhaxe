@@ -15,6 +15,10 @@ const startServer = async () => {
     // 1. Connect to MongoDB
     await connectDB();
 
+    // 1b. Load dynamic seat-lock duration config from MongoDB
+    const seatLockService = require('./services/seatLockService');
+    await seatLockService.loadConfigFromDb();
+
     // 2. Start Express app listening
     app.listen(PORT, () => {
       console.log(`=======================================================`);

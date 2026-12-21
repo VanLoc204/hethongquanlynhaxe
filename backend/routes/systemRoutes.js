@@ -4,7 +4,9 @@ const {
   getAuditLogs, 
   getSystemErrors, 
   checkDbHealth, 
-  clearRedisCache 
+  clearRedisCache,
+  getSeatLockConfig,
+  updateSeatLockConfig
 } = require('../controllers/systemController');
 const { protect, restrictTo } = require('../middlewares/authMiddleware');
 
@@ -19,5 +21,7 @@ router.get('/logs', getAuditLogs);
 router.get('/errors', getSystemErrors);
 router.post('/db/health-check', checkDbHealth);
 router.post('/redis/clear', clearRedisCache);
+router.get('/seat-lock-config', getSeatLockConfig);
+router.put('/seat-lock-config', updateSeatLockConfig);
 
 module.exports = router;

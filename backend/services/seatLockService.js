@@ -1,7 +1,12 @@
 /**
- * SeatLockService - Singleton Quản lý Khóa Giữ Chỗ Ghế Real-time (5 phút)
+ * SeatLockService - Singleton Quản lý Khóa Giữ Chỗ Ghế Real-time
+ * Thời gian giữ ghế mặc định 5 phút và có thể thay đổi động bởi Admin qua SystemSetting.
  * Hỗ trợ Server-Sent Events (SSE) phát tán tức thì trạng thái tới tất cả client.
  */
+
+const DEFAULT_LOCK_MINUTES = 5;
+const MIN_LOCK_MINUTES = 1;
+const MAX_LOCK_MINUTES = 60;
 
 class SeatLockService {
   constructor() {
@@ -9,9 +14,66 @@ class SeatLockService {
     this.locks = new Map();
     // Map<tripId, Set<expressResponse>>
     this.subscribers = new Map();
+    // Thời gian giữ ghế (phút), đọc từ RAM để đạt tốc độ 0ms và đồng bộ từ DB
+    this.lockDurationMinutes = DEFAULT_LOCK_MINUTES;
 
-    // Dọn dẹp các ghế hết hạn giữ chỗ (5 phút) mỗi giây
+    // Dọn dẹp các ghế hết hạn giữ chỗ mỗi giây
     setInterval(() => this.cleanupExpired(), 1000);
+  }
+
+  getLockDurationMinutes() {
+    return this.lockDurationMinutes;
+  }
+
+  getLockDurationSeconds() {
+    return this.lockDurationMinutes * 60;
+  }
+
+  getLockDurationMs() {
+    return this.lockDurationMinutes * 60 * 1000;
+  }
+
+  /**
+   * Nạp cấu hình thời gian giữ ghế từ MongoDB khi server khởi động
+   */
+  async loadConfigFromDb() {
+    try {
+      const SystemSetting = require('../models/SystemSetting');
+      const setting = await SystemSetting.findOne({ key: 'seatLockDurationMinutes' }).lean();
+      if (setting && Number.isFinite(Number(setting.value))) {
+        const parsed = Math.round(Number(setting.value));
+        if (parsed >= MIN_LOCK_MINUTES && parsed <= MAX_LOCK_MINUTES) {
+          this.lockDurationMinutes = parsed;
+          console.log(`[SeatLockService] Đã nạp thời gian giữ ghế từ CSDL: ${parsed} phút.`);
+          return parsed;
+        }
+      }
+      return this.lockDurationMinutes;
+    } catch (err) {
+      console.warn('[SeatLockService] Không thể nạp cấu hình giữ ghế từ DB, dùng mặc định:', err.message);
+      return this.lockDurationMinutes;
+    }
+  }
+
+  /**
+   * Cập nhật biến thời gian giữ ghế trên RAM và phát tín hiệu SSE tới các client đang mở
+   */
+  setLockDurationMinutes(minutes) {
+    const parsed = Number(minutes);
+    if (!Number.isInteger(parsed) || parsed < MIN_LOCK_MINUTES || parsed > MAX_LOCK_MINUTES) {
+      throw new Error(`Thời gian giữ ghế phải là số nguyên từ ${MIN_LOCK_MINUTES} đến ${MAX_LOCK_MINUTES} phút.`);
+    }
+
+    this.lockDurationMinutes = parsed;
+
+    for (const tripKey of this.subscribers.keys()) {
+      this.broadcast(tripKey, 'LOCK_CONFIG_UPDATED', {
+        lockDurationMinutes: this.lockDurationMinutes,
+        lockDurationSeconds: this.getLockDurationSeconds()
+      });
+    }
+
+    return this.lockDurationMinutes;
   }
 
   // Đăng ký client SSE theo dõi chuyến đi
@@ -22,9 +84,14 @@ class SeatLockService {
     }
     this.subscribers.get(tripKey).add(res);
 
-    // Gửi ngay danh sách các ghế đang bị khóa hiện tại
+    // Gửi ngay danh sách các ghế đang bị khóa hiện tại kèm cấu hình thời gian giữ ghế
     const activeLocks = this.getLockedSeats(tripKey);
-    this.sendEventTo(res, 'INITIAL_LOCKS', { tripId: tripKey, lockedSeats: activeLocks });
+    this.sendEventTo(res, 'INITIAL_LOCKS', {
+      tripId: tripKey,
+      lockedSeats: activeLocks,
+      lockDurationMinutes: this.lockDurationMinutes,
+      lockDurationSeconds: this.getLockDurationSeconds()
+    });
 
     // Khi client ngắt kết nối
     res.on('close', () => {
@@ -95,19 +162,21 @@ class SeatLockService {
     const tripLocks = this.locks.get(tripKey);
     const existing = tripLocks.get(seat);
 
-    // Nếu ghế đã bị người khác khóa và chưa hết hạn 5 phút
+    // Nếu ghế đã bị người khác khóa và chưa hết hạn
     if (existing && existing.expiresAt > now && existing.lockedBy !== lockedBy) {
       const remainingSeconds = Math.max(0, Math.round((existing.expiresAt - now) / 1000));
       return {
         success: false,
         message: `Ghế ${seat} đang được người khác giữ chỗ (còn ${remainingSeconds} giây).`,
         locked: true,
-        remainingSeconds
+        remainingSeconds,
+        lockDurationMinutes: this.lockDurationMinutes
       };
     }
 
-    const LOCK_DURATION = 5 * 60 * 1000; // 5 phút = 300,000 ms
-    const expiresAt = now + LOCK_DURATION;
+    const lockDurationMs = this.getLockDurationMs();
+    const lockDurationSeconds = this.getLockDurationSeconds();
+    const expiresAt = now + lockDurationMs;
 
     tripLocks.set(seat, {
       lockedBy,
@@ -121,7 +190,8 @@ class SeatLockService {
       seat,
       lockedBy,
       expiresAt,
-      remainingSeconds: 300
+      remainingSeconds: lockDurationSeconds,
+      lockDurationMinutes: this.lockDurationMinutes
     });
 
     return {
@@ -129,7 +199,8 @@ class SeatLockService {
       seat,
       lockedBy,
       expiresAt,
-      remainingSeconds: 300
+      remainingSeconds: lockDurationSeconds,
+      lockDurationMinutes: this.lockDurationMinutes
     };
   }
 

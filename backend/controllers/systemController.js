@@ -1,4 +1,6 @@
 const mongoose = require('mongoose');
+const SystemSetting = require('../models/SystemSetting');
+const seatLockService = require('../services/seatLockService');
 const { getSystemLogs, getSystemErrors } = require('../middlewares/systemLogger');
 
 // @desc    Get live system health & metrics
@@ -123,6 +125,87 @@ exports.clearRedisCache = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Không thể xóa cache Redis.'
+    });
+  }
+};
+
+// @desc    Get seat lock duration configuration (Admin)
+// @route   GET /api/system/seat-lock-config
+// @access  Private (Admin / General Manager)
+exports.getSeatLockConfig = async (req, res) => {
+  try {
+    const setting = await SystemSetting.findOne({ key: 'seatLockDurationMinutes' })
+      .populate('updatedBy', 'name email role')
+      .lean();
+
+    const minutes = setting && Number.isFinite(Number(setting.value))
+      ? Math.round(Number(setting.value))
+      : seatLockService.getLockDurationMinutes();
+
+    res.status(200).json({
+      success: true,
+      data: {
+        lockDurationMinutes: minutes,
+        lockDurationSeconds: minutes * 60,
+        minMinutes: 1,
+        maxMinutes: 60,
+        updatedAt: setting?.updatedAt || null,
+        updatedBy: setting?.updatedBy || null
+      }
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Không thể tải cấu hình thời gian giữ ghế.'
+    });
+  }
+};
+
+// @desc    Update seat lock duration configuration (Admin)
+// @route   PUT /api/system/seat-lock-config
+// @access  Private (Admin / General Manager)
+exports.updateSeatLockConfig = async (req, res) => {
+  try {
+    const rawValue = req.body?.lockDurationMinutes;
+    const minutes = Number(rawValue);
+
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 60) {
+      return res.status(400).json({
+        success: false,
+        message: 'Thời gian giữ ghế phải là số nguyên từ 1 đến 60 phút.'
+      });
+    }
+
+    const updated = await SystemSetting.findOneAndUpdate(
+      { key: 'seatLockDurationMinutes' },
+      {
+        $set: {
+          value: minutes,
+          description: 'Thời gian khóa giữ chỗ ghế tạm thời (phút) cho khách hàng, chatbot AI và quầy vé.',
+          updatedBy: req.user?.id || req.user?._id || null
+        }
+      },
+      { upsert: true, new: true }
+    ).populate('updatedBy', 'name email role');
+
+    seatLockService.setLockDurationMinutes(minutes);
+
+    res.status(200).json({
+      success: true,
+      message: `Đã cập nhật thời gian giữ ghế thành ${minutes} phút và áp dụng ngay cho toàn hệ thống.`,
+      data: {
+        lockDurationMinutes: minutes,
+        lockDurationSeconds: minutes * 60,
+        minMinutes: 1,
+        maxMinutes: 60,
+        updatedAt: updated.updatedAt,
+        updatedBy: updated.updatedBy || null
+      }
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Không thể cập nhật cấu hình thời gian giữ ghế.'
     });
   }
 };

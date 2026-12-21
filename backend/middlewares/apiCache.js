@@ -15,6 +15,7 @@ const SKIP_PATTERNS = [
   '/health',
   '/stream',
   '/seat-locks',
+  '/seat-lock-config',
   '/live-gps',
   '/chat',
   '/system/redis',

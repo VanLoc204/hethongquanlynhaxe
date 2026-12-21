@@ -35,13 +35,33 @@ exports.getLockedSeats = async (req, res) => {
   try {
     const { id: tripId } = req.params;
     const lockedSeats = seatLockService.getLockedSeats(tripId);
-    res.status(200).json({ success: true, tripId, lockedSeats });
+    res.status(200).json({
+      success: true,
+      tripId,
+      lockedSeats,
+      lockDurationMinutes: seatLockService.getLockDurationMinutes(),
+      lockDurationSeconds: seatLockService.getLockDurationSeconds()
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
 };
 
-// @desc    Lock a seat for 5 minutes
+// @desc    Get current dynamic seat lock duration configuration
+// @route   GET /api/trips/seat-lock-config
+exports.getSeatLockConfig = async (req, res) => {
+  try {
+    res.status(200).json({
+      success: true,
+      lockDurationMinutes: seatLockService.getLockDurationMinutes(),
+      lockDurationSeconds: seatLockService.getLockDurationSeconds()
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Lock a seat for configured duration
 // @route   POST /api/trips/:id/lock-seat
 exports.lockSeat = async (req, res) => {
   try {

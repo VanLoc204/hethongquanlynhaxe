@@ -13,6 +13,7 @@ const SKIP_PATTERNS = [
   '/auth/',
   '/stream',
   '/seat-locks',
+  '/seat-lock-config',
   '/live-gps',
   '/health',
   '/face-models',
