@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import API_BASE_URL from '../../config/api';
 import { AuthContext } from '../../context/AuthContext';
 
@@ -952,11 +952,6 @@ const AgentTicketsPage = ({ setActiveTab }) => {
                         <div style={{ fontSize: '0.74rem', color: '#475569', marginTop: '2px' }}>
                           SĐT: {booking.customerPhone}
                         </div>
-                        {booking.customerCCCD && booking.customerCCCD !== 'COUNTER_BOOKING' && (
-                          <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
-                            CCCD: {booking.customerCCCD}
-                          </div>
-                        )}
                       </td>
 
                       {/* Cột 3: Lịch Trình (25%) */}
@@ -1202,10 +1197,7 @@ const AgentTicketsPage = ({ setActiveTab }) => {
                   <div>Họ tên: <strong>{detailTarget.customerName}</strong></div>
                   <div>Số điện thoại: <strong>{detailTarget.customerPhone}</strong></div>
                   <div>Năm sinh: <strong>{detailTarget.customerBirthYear || 'N/A'}</strong></div>
-                  <div>CCCD: <strong>{detailTarget.customerCCCD || 'N/A'}</strong></div>
-                  {detailTarget.customerEmail && (
-                    <div style={{ gridColumn: 'span 2' }}>Email: <strong>{detailTarget.customerEmail}</strong></div>
-                  )}
+                  <div>Email: <strong>{detailTarget.customerEmail || 'Không có'}</strong></div>
                 </div>
               </div>
 

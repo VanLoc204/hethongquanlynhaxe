@@ -15,7 +15,6 @@ exports.createBooking = async (req, res) => {
       customerName,
       customerPhone,
       customerBirthYear,
-      customerCCCD,
       customerEmail,
       paymentType,
       pointsUsed = 0,
@@ -28,11 +27,10 @@ exports.createBooking = async (req, res) => {
     const trimmedName = (customerName || '').trim();
     const trimmedPhone = (customerPhone || '').trim();
     const birthYearVal = Number(customerBirthYear);
-    const trimmedCCCD = (customerCCCD || '').trim();
     const trimmedEmail = (customerEmail || '').trim();
 
     if (!tripId || !seats || !seats.length || !pickup || !dropoff || 
-        !trimmedName || !trimmedPhone || !customerBirthYear || !trimmedCCCD) {
+        !trimmedName || !trimmedPhone || !customerBirthYear) {
       return res.status(400).json({
         success: false,
         message: 'Vui lòng cung cấp đầy đủ thông tin đặt vé.'
@@ -61,13 +59,6 @@ exports.createBooking = async (req, res) => {
       });
     }
 
-    if (!/^\d{12}$/.test(trimmedCCCD)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Số CCCD không hợp lệ.'
-      });
-    }
-
     if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       return res.status(400).json({
         success: false,
@@ -78,7 +69,6 @@ exports.createBooking = async (req, res) => {
     customerName = trimmedName;
     customerPhone = trimmedPhone;
     customerBirthYear = birthYearVal;
-    customerCCCD = trimmedCCCD;
     customerEmail = trimmedEmail;
 
     // Phân quyền bảo mật: Khách vãng lai (Guest - Không đăng nhập)
@@ -99,7 +89,6 @@ exports.createBooking = async (req, res) => {
       customerName, 
       customerPhone, 
       customerBirthYear,
-      customerCCCD, 
       customerEmail, 
       paymentType, 
       pointsUsed, 
