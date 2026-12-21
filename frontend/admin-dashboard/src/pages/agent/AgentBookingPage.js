@@ -67,9 +67,21 @@ const AgentBookingPage = ({ setActiveTab }) => {
   const [usePoints, setUsePoints] = useState(false);
   const [pointsInput, setPointsInput] = useState(0);
 
-  // Khóa giữ chỗ ghế Real-time (5 phút)
+  // Khóa giữ chỗ ghế Real-time theo cấu hình Admin
   const [lockedSeats, setLockedSeats] = useState({});
   const [nowTime, setNowTime] = useState(Date.now());
+  const [seatLockMinutes, setSeatLockMinutes] = useState(5);
+
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/api/trips/seat-lock-config`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success && Number.isFinite(Number(data.lockDurationMinutes))) {
+          setSeatLockMinutes(Number(data.lockDurationMinutes));
+        }
+      })
+      .catch(() => { });
+  }, []);
 
   const getClientId = () => {
     let cid = sessionStorage.getItem('agent_seat_client_id');
@@ -85,7 +97,7 @@ const AgentBookingPage = ({ setActiveTab }) => {
     return () => clearInterval(timer);
   }, []);
 
-  // Tính thời gian đếm ngược 5 phút khi nhân viên chọn ghế
+  // Tính thời gian đếm ngược giữ chỗ khi nhân viên chọn ghế
   const mySeatExpiries = selectedSeats
     .map(s => lockedSeats[s]?.expiresAt)
     .filter(exp => typeof exp === 'number');
@@ -96,7 +108,7 @@ const AgentBookingPage = ({ setActiveTab }) => {
 
   const remainingSeconds = earliestExpiry
     ? Math.max(0, Math.ceil((earliestExpiry - nowTime) / 1000))
-    : (selectedSeats.length > 0 ? 300 : 0);
+    : (selectedSeats.length > 0 ? seatLockMinutes * 60 : 0);
 
   const timerMins = Math.floor(remainingSeconds / 60);
   const timerSecs = remainingSeconds % 60;
@@ -104,10 +116,10 @@ const AgentBookingPage = ({ setActiveTab }) => {
 
   useEffect(() => {
     if (selectedSeats.length > 0 && remainingSeconds === 0) {
-      alert('Đã hết thời gian giữ chỗ 5 phút. Các ghế đã chọn vừa được tự động giải phóng.');
+      alert(`Đã hết thời gian giữ chỗ ${seatLockMinutes} phút. Các ghế đã chọn vừa được tự động giải phóng.`);
       setSelectedSeats([]);
     }
-  }, [remainingSeconds, selectedSeats.length]);
+  }, [remainingSeconds, selectedSeats.length, seatLockMinutes]);
 
   // Lắng nghe sự kiện SSE khóa/mở ghế theo thời gian thực
   useEffect(() => {
@@ -122,11 +134,23 @@ const AgentBookingPage = ({ setActiveTab }) => {
     es.addEventListener('INITIAL_LOCKS', (e) => {
       try {
         const data = JSON.parse(e.data);
+        if (Number.isFinite(Number(data.lockDurationMinutes))) {
+          setSeatLockMinutes(Number(data.lockDurationMinutes));
+        }
         const map = {};
         (data.lockedSeats || []).forEach(l => {
           map[l.seat] = { lockedBy: l.lockedBy, expiresAt: l.expiresAt };
         });
         setLockedSeats(map);
+      } catch (err) { }
+    });
+
+    es.addEventListener('LOCK_CONFIG_UPDATED', (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (Number.isFinite(Number(data.lockDurationMinutes))) {
+          setSeatLockMinutes(Number(data.lockDurationMinutes));
+        }
       } catch (err) { }
     });
 
@@ -758,6 +782,9 @@ const AgentBookingPage = ({ setActiveTab }) => {
       });
       const data = await res.json();
       if (res.ok && data.success) {
+        if (Number.isFinite(Number(data.lockDurationMinutes))) {
+          setSeatLockMinutes(Number(data.lockDurationMinutes));
+        }
         setSelectedSeats(prev => [...prev, seatCode]);
         setFormErrors(prev => ({ ...prev, seats: null }));
         if (data.expiresAt) {
@@ -1897,7 +1924,7 @@ const AgentBookingPage = ({ setActiveTab }) => {
                           alignItems: 'center'
                         }}>
                           <span>Đang giữ: <strong>{selectedSeats.join(', ')}</strong></span>
-                          <span>Khóa tạm thời <strong>5 phút</strong></span>
+                          <span>Khóa tạm thời <strong>{seatLockMinutes} phút</strong></span>
                         </div>
                       )}
 
@@ -1942,7 +1969,7 @@ const AgentBookingPage = ({ setActiveTab }) => {
                             seatBg = '#2563eb';
                             seatBorder = '#2563eb';
                             seatColor = '#ffffff';
-                            seatTitle = 'Đang chọn (Giữ chỗ 5 phút)';
+                            seatTitle = `Đang chọn (Giữ chỗ ${seatLockMinutes} phút)`;
                           }
 
                           return (
@@ -1985,7 +2012,7 @@ const AgentBookingPage = ({ setActiveTab }) => {
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                           <span style={{ width: '10px', height: '10px', backgroundColor: '#fef3c7', border: '1px solid #f59e0b', borderRadius: '2px' }}></span>
-                          <span>Đang giữ (5p)</span>
+                          <span>Đang giữ ({seatLockMinutes}p)</span>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                           <span style={{ width: '10px', height: '10px', backgroundColor: '#cbd5e1', borderRadius: '2px' }}></span>

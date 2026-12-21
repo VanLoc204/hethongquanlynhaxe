@@ -341,6 +341,17 @@ const AIAssistantPage = () => {
   const [createdBooking, setCreatedBooking] = useState(null);
   const [bookingError, setBookingError] = useState('');
   const [formErrors, setFormErrors] = useState({});
+  const [seatLockMinutes, setSeatLockMinutes] = useState(5);
+
+  useEffect(() => {
+    axios.get(`${API_BASE_URL}/api/trips/seat-lock-config`)
+      .then((res) => {
+        if (res.data?.success && Number.isFinite(Number(res.data.lockDurationMinutes))) {
+          setSeatLockMinutes(Number(res.data.lockDurationMinutes));
+        }
+      })
+      .catch(() => { });
+  }, []);
 
   // Client ID cho Real-time seat lock
   const getClientId = () => {
@@ -372,10 +383,10 @@ const AIAssistantPage = () => {
   const timerSecs = remainingSeconds % 60;
   const formattedCountdown = `${String(timerMins).padStart(2, '0')}:${String(timerSecs).padStart(2, '0')}`;
 
-  // Tự động giải phóng ghế khi hết 5 phút giữ chỗ
+  // Tự động giải phóng ghế khi hết thời gian giữ chỗ
   useEffect(() => {
     if (selectedSeats.length > 0 && earliestExpiry && nowTime >= earliestExpiry) {
-      alert('Đã hết thời gian 5 phút giữ chỗ! Ghế đã được tự động mở khóa.');
+      alert(`Đã hết thời gian ${seatLockMinutes} phút giữ chỗ! Ghế đã được tự động mở khóa.`);
       if (bookingModalTrip?._id) {
         axios.post(`${API_BASE_URL}/api/trips/${bookingModalTrip._id}/unlock-all-my-seats`, {
           clientId: getClientId(),
@@ -384,7 +395,7 @@ const AIAssistantPage = () => {
       }
       setSelectedSeats([]);
     }
-  }, [nowTime, earliestExpiry, selectedSeats, bookingModalTrip?._id]);
+  }, [nowTime, earliestExpiry, selectedSeats, bookingModalTrip?._id, seatLockMinutes]);
 
   // Giải phóng ghế khi người dùng tắt tab hoặc làm mới trang
   useEffect(() => {
@@ -441,11 +452,23 @@ const AIAssistantPage = () => {
     es.addEventListener('INITIAL_LOCKS', (e) => {
       try {
         const data = JSON.parse(e.data);
+        if (Number.isFinite(Number(data.lockDurationMinutes))) {
+          setSeatLockMinutes(Number(data.lockDurationMinutes));
+        }
         const map = {};
         (data.lockedSeats || []).forEach(l => {
           map[l.seat] = { lockedBy: l.lockedBy, expiresAt: l.expiresAt };
         });
         setLockedSeats(map);
+      } catch (err) { }
+    });
+
+    es.addEventListener('LOCK_CONFIG_UPDATED', (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (Number.isFinite(Number(data.lockDurationMinutes))) {
+          setSeatLockMinutes(Number(data.lockDurationMinutes));
+        }
       } catch (err) { }
     });
 
@@ -708,12 +731,17 @@ const AIAssistantPage = () => {
     // 2. Tải ngay các ghế đang bị khóa thời gian thực từ server
     try {
       const lockRes = await axios.get(`${API_BASE_URL}/api/trips/${tripId}/locked-seats`);
-      if (lockRes.data?.success && Array.isArray(lockRes.data.lockedSeats)) {
-        const map = {};
-        lockRes.data.lockedSeats.forEach(l => {
-          map[l.seat] = { lockedBy: l.lockedBy, expiresAt: l.expiresAt };
-        });
-        setLockedSeats(map);
+      if (lockRes.data?.success) {
+        if (Number.isFinite(Number(lockRes.data.lockDurationMinutes))) {
+          setSeatLockMinutes(Number(lockRes.data.lockDurationMinutes));
+        }
+        if (Array.isArray(lockRes.data.lockedSeats)) {
+          const map = {};
+          lockRes.data.lockedSeats.forEach(l => {
+            map[l.seat] = { lockedBy: l.lockedBy, expiresAt: l.expiresAt };
+          });
+          setLockedSeats(map);
+        }
       }
     } catch (err) {
       console.warn('Lỗi lấy danh sách ghế đang khóa:', err);
@@ -788,7 +816,10 @@ const AIAssistantPage = () => {
           clientId: myClientId
         });
         if (res.data?.success) {
-          const expiresAt = res.data.expiresAt || (Date.now() + 300000);
+          if (Number.isFinite(Number(res.data.lockDurationMinutes))) {
+            setSeatLockMinutes(Number(res.data.lockDurationMinutes));
+          }
+          const expiresAt = res.data.expiresAt || (Date.now() + seatLockMinutes * 60 * 1000);
           setSelectedSeats(prev => [...prev, seatCode]);
           setLockedSeats(prev => ({
             ...prev,
@@ -1282,7 +1313,7 @@ const AIAssistantPage = () => {
                 </div>
                 <div>
                   <div className="ai-cap-title">Giữ chỗ & Thanh toán tức thì</div>
-                  <div className="ai-cap-desc">Hỗ trợ chọn số ghế, khóa ghế 5 phút và liên kết thanh toán VietQR PayOS bảo mật cao.</div>
+                  <div className="ai-cap-desc">Hỗ trợ chọn số ghế, khóa ghế {seatLockMinutes} phút và liên kết thanh toán VietQR PayOS bảo mật cao.</div>
                 </div>
               </div>
             </div>
@@ -1409,10 +1440,10 @@ const AIAssistantPage = () => {
                         } else if (isLockedByOther) {
                           btnClass += ' is-locked';
                           const remainingSec = Math.max(1, Math.round((lockInfo.expiresAt - nowTime) / 1000));
-                          seatTitle = `Ghế ${seatCode} (Đang được giữ chỗ 5p - còn ${remainingSec}s)`;
+                          seatTitle = `Ghế ${seatCode} (Đang được giữ chỗ ${seatLockMinutes}p - còn ${remainingSec}s)`;
                         } else if (isSelected) {
                           btnClass += ' is-selected';
-                          seatTitle = `Ghế ${seatCode} (Đang chọn - giữ chỗ 5 phút)`;
+                          seatTitle = `Ghế ${seatCode} (Đang chọn - giữ chỗ ${seatLockMinutes} phút)`;
                         }
 
                         return (
@@ -1442,7 +1473,7 @@ const AIAssistantPage = () => {
                       </div>
                       <div className="ai-legend-item">
                         <span className="ai-legend-sample is-locked" />
-                        <span>Khóa 5p</span>
+                        <span>Khóa {seatLockMinutes}p</span>
                       </div>
                       <div className="ai-legend-item">
                         <span className="ai-legend-sample is-booked" />

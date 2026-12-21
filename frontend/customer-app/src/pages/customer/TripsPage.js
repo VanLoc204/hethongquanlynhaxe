@@ -218,9 +218,20 @@ const TripsPage = () => {
     fetchPromos();
   }, []);
 
-  // Khóa giữ chỗ ghế Real-time (5 phút)
+  // Khóa giữ chỗ ghế Real-time theo cấu hình Admin
   const [lockedSeats, setLockedSeats] = useState({});
   const [nowTime, setNowTime] = useState(Date.now());
+  const [seatLockMinutes, setSeatLockMinutes] = useState(5);
+
+  useEffect(() => {
+    axios.get(`${API_BASE}/seat-lock-config`)
+      .then((res) => {
+        if (res.data?.success && Number.isFinite(Number(res.data.lockDurationMinutes))) {
+          setSeatLockMinutes(Number(res.data.lockDurationMinutes));
+        }
+      })
+      .catch(() => { });
+  }, []);
 
   const getClientId = () => {
     let cid = sessionStorage.getItem('customer_seat_client_id');
@@ -236,7 +247,7 @@ const TripsPage = () => {
     return () => clearInterval(timer);
   }, []);
 
-  // Tính thời gian đếm ngược 5 phút khi khách hàng chọn ghế
+  // Tính thời gian đếm ngược giữ chỗ khi khách hàng chọn ghế
   const mySeatExpiries = selectedSeats
     .map(s => lockedSeats[s]?.expiresAt)
     .filter(exp => typeof exp === 'number');
@@ -247,7 +258,7 @@ const TripsPage = () => {
 
   const remainingSeconds = earliestExpiry
     ? Math.max(0, Math.ceil((earliestExpiry - nowTime) / 1000))
-    : (selectedSeats.length > 0 ? 300 : 0);
+    : (selectedSeats.length > 0 ? seatLockMinutes * 60 : 0);
 
   const timerMins = Math.floor(remainingSeconds / 60);
   const timerSecs = remainingSeconds % 60;
@@ -255,11 +266,11 @@ const TripsPage = () => {
 
   useEffect(() => {
     if (selectedSeats.length > 0 && remainingSeconds === 0) {
-      alert('Đã hết thời gian giữ chỗ 5 phút. Ghế đã được tự động mở lại cho người khác.');
+      alert(`Đã hết thời gian giữ chỗ ${seatLockMinutes} phút. Ghế đã được tự động mở lại cho người khác.`);
       setSelectedSeats([]);
       setBookingStep('seats');
     }
-  }, [remainingSeconds, selectedSeats.length]);
+  }, [remainingSeconds, selectedSeats.length, seatLockMinutes]);
 
   // Tự động cuộn lên đầu màn hình khi chuyển bước đặt vé (chọn ghế -> thông tin -> thanh toán)
   useEffect(() => {
@@ -280,11 +291,23 @@ const TripsPage = () => {
     es.addEventListener('INITIAL_LOCKS', (e) => {
       try {
         const data = JSON.parse(e.data);
+        if (Number.isFinite(Number(data.lockDurationMinutes))) {
+          setSeatLockMinutes(Number(data.lockDurationMinutes));
+        }
         const map = {};
         (data.lockedSeats || []).forEach(l => {
           map[l.seat] = { lockedBy: l.lockedBy, expiresAt: l.expiresAt };
         });
         setLockedSeats(map);
+      } catch (err) { }
+    });
+
+    es.addEventListener('LOCK_CONFIG_UPDATED', (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (Number.isFinite(Number(data.lockDurationMinutes))) {
+          setSeatLockMinutes(Number(data.lockDurationMinutes));
+        }
       } catch (err) { }
     });
 
@@ -521,6 +544,9 @@ const TripsPage = () => {
         clientId: myClientId
       });
       if (res.data && res.data.success) {
+        if (Number.isFinite(Number(res.data.lockDurationMinutes))) {
+          setSeatLockMinutes(Number(res.data.lockDurationMinutes));
+        }
         setSelectedSeats(prev => [...prev, seatCode]);
         if (res.data.expiresAt) {
           setLockedSeats(prev => ({
@@ -2228,7 +2254,7 @@ const TripsPage = () => {
                           seatBg = 'var(--accent)';
                           seatBorder = 'var(--accent)';
                           seatColor = '#ffffff';
-                          seatTitle = 'Đang chọn (Giữ chỗ 5 phút)';
+                          seatTitle = `Đang chọn (Giữ chỗ ${seatLockMinutes} phút)`;
                         }
 
                         return (
@@ -2273,7 +2299,7 @@ const TripsPage = () => {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <div style={{ width: '16px', height: '16px', backgroundColor: '#fef3c7', border: '2px solid #f59e0b', borderRadius: '4px' }}></div>
-                  <span>Đang giữ chỗ (5 phút)</span>
+                  <span>Đang giữ chỗ ({seatLockMinutes} phút)</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <div style={{ width: '16px', height: '16px', backgroundColor: '#e5e7eb', border: '2px solid #d1d5db', borderRadius: '4px' }}></div>
@@ -3238,7 +3264,7 @@ const TripsPage = () => {
                                             seatBg = 'var(--accent)'; // Orange/accent for selected
                                             seatBorder = 'var(--accent)';
                                             seatColor = '#ffffff';
-                                            seatTitle = 'Đang chọn (Giữ chỗ 5 phút)';
+                                            seatTitle = `Đang chọn (Giữ chỗ ${seatLockMinutes} phút)`;
                                           }
 
                                           return (
@@ -3283,7 +3309,7 @@ const TripsPage = () => {
                                   </div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                     <div style={{ width: '16px', height: '16px', backgroundColor: '#fef3c7', border: '2px solid #f59e0b', borderRadius: '4px' }}></div>
-                                    <span>Đang giữ chỗ (5 phút)</span>
+                                    <span>Đang giữ chỗ ({seatLockMinutes} phút)</span>
                                   </div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                     <div style={{ width: '16px', height: '16px', backgroundColor: '#e5e7eb', border: '2px solid #d1d5db', borderRadius: '4px' }}></div>

@@ -70,6 +70,7 @@ import CrewAttendanceReportPage from './pages/crew/CrewAttendanceReportPage';
 import AdminUsersPage from './pages/admin/AdminUsersPage';
 import AdminLogsPage from './pages/admin/AdminLogsPage';
 import AdminErrorsPage from './pages/admin/AdminErrorsPage';
+import AdminSeatLockConfigPage from './pages/admin/AdminSeatLockConfigPage';
 
 // Ticket Manager Pages
 import TicketStaffAccountsPage from './pages/ticket/TicketStaffAccountsPage';
@@ -192,6 +193,8 @@ function DashboardLayout() {
         return <AdminLogsPage />;
       case 'admin-errors':
         return <AdminErrorsPage />;
+      case 'admin-seat-lock':
+        return <AdminSeatLockConfigPage />;
 
       // Shared Employee views
       case 'staff-schedule':
@@ -291,6 +294,8 @@ function DashboardLayout() {
         return 'Giám sát nhật ký (logs)';
       case 'admin-errors':
         return 'Giám sát lỗi hệ thống';
+      case 'admin-seat-lock':
+        return 'Cấu hình giữ chỗ ghế';
       case 'fleet-buses':
         return 'Quản lý phương tiện';
       case 'fleet-maintenance':

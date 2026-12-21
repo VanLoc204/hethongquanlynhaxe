@@ -133,6 +133,7 @@ router.put('/:id/live-gps', optionalProtect, updateLiveGps);
 const {
   streamSeatLocks,
   getLockedSeats,
+  getSeatLockConfig,
   lockSeat,
   unlockSeat,
   unlockAllMySeats
@@ -141,7 +142,10 @@ const {
 // Driver Journey Updates
 router.patch('/:id/update-journey', protect, updateJourneyStatus);
 
-// Realtime Seat Locking routes (5 phút)
+// Public dynamic seat-lock duration config (must be placed before /:id)
+router.get('/seat-lock-config', getSeatLockConfig);
+
+// Realtime Seat Locking routes
 router.get('/:id/seat-locks/stream', streamSeatLocks);
 router.get('/:id/locked-seats', getLockedSeats);
 router.post('/:id/lock-seat', lockSeat);
