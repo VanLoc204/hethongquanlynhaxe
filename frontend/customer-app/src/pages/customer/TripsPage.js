@@ -1556,13 +1556,13 @@ const TripsPage = () => {
                   )}
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '0.8fr 1.2fr', gap: '15px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '0.75fr 1.25fr', gap: '15px', alignItems: 'start' }}>
                   <div className="form-group">
                     <label className="form-label">Năm sinh <span style={{ color: 'red' }}>*</span></label>
                     <input
                       type="number"
                       className="form-control"
-                      placeholder="Nhập năm sinh"
+                      placeholder="VD: 1998"
                       value={customerBirthYear}
                       onChange={(e) => {
                         setCustomerBirthYear(e.target.value);
@@ -1581,7 +1581,7 @@ const TripsPage = () => {
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Email (Không bắt buộc - nhận hóa đơn)</label>
+                    <label className="form-label">Email</label>
                     <input
                       type="email"
                       className="form-control"
