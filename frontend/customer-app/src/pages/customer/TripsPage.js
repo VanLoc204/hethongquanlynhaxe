@@ -188,7 +188,6 @@ const TripsPage = () => {
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerBirthYear, setCustomerBirthYear] = useState('');
-  const [customerCCCD, setCustomerCCCD] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [customerErrors, setCustomerErrors] = useState({});
   const [paymentType, setPaymentType] = useState('immediate'); // 'immediate', 'later'
@@ -722,7 +721,6 @@ const TripsPage = () => {
     const nameTrimmed = (customerName || '').trim();
     const phoneTrimmed = (customerPhone || '').trim();
     const birthYearVal = (customerBirthYear || '').toString().trim();
-    const cccdTrimmed = (customerCCCD || '').trim();
     const emailTrimmed = (customerEmail || '').trim();
 
     // 1. Họ và tên
@@ -758,16 +756,7 @@ const TripsPage = () => {
       errs.customerBirthYear = 'Năm sinh không hợp lệ.';
     }
 
-    // 4. Số CCCD
-    if (!cccdTrimmed) {
-      errs.customerCCCD = 'Vui lòng nhập số CCCD.';
-    } else if (!/^\d+$/.test(cccdTrimmed)) {
-      errs.customerCCCD = 'Số CCCD chỉ gồm các chữ số.';
-    } else if (cccdTrimmed.length !== 12) {
-      errs.customerCCCD = 'Số CCCD phải gồm đúng 12 chữ số.';
-    }
-
-    // 5. Email (Không bắt buộc)
+    // 4. Email (Không bắt buộc)
     if (emailTrimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
       errs.customerEmail = 'Email không đúng định dạng.';
     }
@@ -802,7 +791,6 @@ const TripsPage = () => {
           customerName,
           customerPhone,
           customerBirthYear: Number(customerBirthYear),
-          customerCCCD,
           customerEmail,
           paymentType: 'immediate',
           pointsUsed: discountPts,
@@ -855,7 +843,6 @@ const TripsPage = () => {
             customerName,
             customerPhone,
             customerBirthYear,
-            customerCCCD,
             customerEmail,
             bookingDate: new Date().toISOString(),
             paymentType: 'immediate',
@@ -890,7 +877,7 @@ const TripsPage = () => {
       isMounted = false;
       clearInterval(interval);
     };
-  }, [bookingStep, createdBooking, bookingSuccess, trips, expandedTripId, selectedSeats, selectedPickup, selectedDropoff, customerName, customerPhone, customerBirthYear, customerCCCD, customerEmail, fromParam, toParam]);
+  }, [bookingStep, createdBooking, bookingSuccess, trips, expandedTripId, selectedSeats, selectedPickup, selectedDropoff, customerName, customerPhone, customerBirthYear, customerEmail, fromParam, toParam]);
 
   // Webhook Simulation (PayOS Success)
   const handleSimulatePaymentSuccess = async () => {
@@ -928,7 +915,6 @@ const TripsPage = () => {
           customerName,
           customerPhone,
           customerBirthYear,
-          customerCCCD,
           customerEmail,
           bookingDate: new Date().toISOString(),
           paymentType: 'immediate',
@@ -1003,7 +989,6 @@ const TripsPage = () => {
           customerName,
           customerPhone,
           customerBirthYear,
-          customerCCCD,
           customerEmail,
           bookingDate: new Date().toISOString(),
           paymentType: 'later',
@@ -1412,7 +1397,6 @@ const TripsPage = () => {
                 <p style={{ margin: '4px 0' }}>Họ tên: <strong>{customerName}</strong></p>
                 <p style={{ margin: '4px 0' }}>Số điện thoại: <strong>{customerPhone}</strong></p>
                 <p style={{ margin: '4px 0' }}>Năm sinh: <strong>{customerBirthYear}</strong></p>
-                <p style={{ margin: '4px 0' }}>Số CCCD: <strong>{customerCCCD}</strong></p>
                 {customerEmail && <p style={{ margin: '4px 0' }}>Email: <strong>{customerEmail}</strong></p>}
               </div>
 
@@ -1572,7 +1556,7 @@ const TripsPage = () => {
                   )}
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '0.8fr 1.2fr', gap: '15px' }}>
                   <div className="form-group">
                     <label className="form-label">Năm sinh <span style={{ color: 'red' }}>*</span></label>
                     <input
@@ -1597,50 +1581,27 @@ const TripsPage = () => {
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Số căn cước (CCCD) <span style={{ color: 'red' }}>*</span></label>
+                    <label className="form-label">Email (Không bắt buộc - nhận hóa đơn)</label>
                     <input
-                      type="text"
+                      type="email"
                       className="form-control"
-                      placeholder="Nhập số CCCD"
-                      value={customerCCCD}
+                      placeholder="email@example.com"
+                      value={customerEmail}
                       onChange={(e) => {
-                        setCustomerCCCD(e.target.value);
-                        if (customerErrors.customerCCCD) setCustomerErrors(prev => ({ ...prev, customerCCCD: '' }));
+                        setCustomerEmail(e.target.value);
+                        if (customerErrors.customerEmail) setCustomerErrors(prev => ({ ...prev, customerEmail: '' }));
                       }}
                       style={{
-                        borderColor: customerErrors.customerCCCD ? '#dc2626' : undefined,
-                        backgroundColor: customerErrors.customerCCCD ? '#fff5f5' : undefined
+                        borderColor: customerErrors.customerEmail ? '#dc2626' : undefined,
+                        backgroundColor: customerErrors.customerEmail ? '#fff5f5' : undefined
                       }}
                     />
-                    {customerErrors.customerCCCD && (
+                    {customerErrors.customerEmail && (
                       <div style={{ color: '#dc2626', fontSize: '0.75rem', marginTop: '4px', fontWeight: '500' }}>
-                        {customerErrors.customerCCCD}
+                        {customerErrors.customerEmail}
                       </div>
                     )}
                   </div>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Email (Không bắt buộc - nhận thông tin hóa đơn)</label>
-                  <input
-                    type="email"
-                    className="form-control"
-                    placeholder="email@example.com"
-                    value={customerEmail}
-                    onChange={(e) => {
-                      setCustomerEmail(e.target.value);
-                      if (customerErrors.customerEmail) setCustomerErrors(prev => ({ ...prev, customerEmail: '' }));
-                    }}
-                    style={{
-                      borderColor: customerErrors.customerEmail ? '#dc2626' : undefined,
-                      backgroundColor: customerErrors.customerEmail ? '#fff5f5' : undefined
-                    }}
-                  />
-                  {customerErrors.customerEmail && (
-                    <div style={{ color: '#dc2626', fontSize: '0.75rem', marginTop: '4px', fontWeight: '500' }}>
-                      {customerErrors.customerEmail}
-                    </div>
-                  )}
                 </div>
 
                 {/* Sử dụng điểm tích lũy thành viên (Chỉ hiển thị khi có đăng nhập) */}

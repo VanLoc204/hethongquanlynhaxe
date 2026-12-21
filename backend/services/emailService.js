@@ -181,8 +181,8 @@ exports.sendBookingInvoiceEmail = async (booking, trip) => {
             <td style="padding: 6px 0; font-weight: bold; text-align: right;">${booking.customerPhone}</td>
           </tr>
           <tr>
-            <td style="padding: 6px 0; color: #64748b;">Năm sinh / CCCD:</td>
-            <td style="padding: 6px 0; font-weight: bold; text-align: right;">${booking.customerBirthYear} / ${booking.customerCCCD}</td>
+            <td style="padding: 6px 0; color: #64748b;">Năm sinh:</td>
+            <td style="padding: 6px 0; font-weight: bold; text-align: right;">${booking.customerBirthYear}</td>
           </tr>
           <tr>
             <td style="padding: 6px 0; color: #64748b;">Mã ghế ngồi:</td>

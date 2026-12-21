@@ -1411,7 +1411,6 @@ exports.createCounterBooking = async (req, res) => {
       customerPhone,
       customerEmail: customerEmail ? customerEmail.trim().toLowerCase() : '',
       customerBirthYear: 2000,          // Dummy fallback
-      customerCCCD: 'COUNTER_BOOKING',  // Dummy fallback
       status: initialStatus,
       paymentType: 'immediate',
       orderCode,

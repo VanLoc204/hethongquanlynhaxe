@@ -1,5 +1,6 @@
 const path = require('path');
 const dotenv = require('dotenv');
+const mongoose = require('mongoose');
 const app = require('./app');
 const { connectDB } = require('./config/db');
 
@@ -18,6 +19,26 @@ const startServer = async () => {
     // 1b. Load dynamic seat-lock duration config from MongoDB
     const seatLockService = require('./services/seatLockService');
     await seatLockService.loadConfigFromDb();
+
+    // 1c. Idempotent cleanup: remove legacy customerCCCD fields from existing documents
+    try {
+      const db = mongoose.connection.db;
+      if (db) {
+        const bRes = await db.collection('bookings').updateMany(
+          { customerCCCD: { $exists: true } },
+          { $unset: { customerCCCD: '' } }
+        );
+        const rRes = await db.collection('tripreports').updateMany(
+          { 'passengers.customerCCCD': { $exists: true } },
+          { $unset: { 'passengers.$[].customerCCCD': '' } }
+        );
+        if (bRes.modifiedCount > 0 || rRes.modifiedCount > 0) {
+          console.log(`[CLEANUP] Removed customerCCCD from ${bRes.modifiedCount} bookings & ${rRes.modifiedCount} trip reports`);
+        }
+      }
+    } catch (cleanupErr) {
+      console.warn('[CLEANUP] Skipped customerCCCD cleanup:', cleanupErr.message);
+    }
 
     // 2. Start Express app listening
     app.listen(PORT, () => {

@@ -332,7 +332,6 @@ const AIAssistantPage = () => {
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerBirthYear, setCustomerBirthYear] = useState('');
-  const [customerCCCD, setCustomerCCCD] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [usePoints, setUsePoints] = useState(false);
   const [pointsInput, setPointsInput] = useState(0);
@@ -437,7 +436,6 @@ const AIAssistantPage = () => {
       setCustomerPhone(user.phone || '');
       setCustomerEmail(user.email || '');
       if (user.birthYear) setCustomerBirthYear(String(user.birthYear));
-      if (user.cccd) setCustomerCCCD(String(user.cccd));
     }
   }, [user]);
 
@@ -874,7 +872,6 @@ const AIAssistantPage = () => {
     const nameTrimmed = (customerName || '').trim();
     const phoneTrimmed = (customerPhone || '').trim();
     const birthYearVal = (customerBirthYear || '').toString().trim();
-    const cccdTrimmed = (customerCCCD || '').trim();
 
     // 1. Họ và tên
     if (!nameTrimmed) {
@@ -909,15 +906,6 @@ const AIAssistantPage = () => {
       errs.customerBirthYear = 'Năm sinh không hợp lệ.';
     }
 
-    // 4. Số CCCD
-    if (!cccdTrimmed) {
-      errs.customerCCCD = 'Vui lòng nhập số CCCD.';
-    } else if (!/^\d+$/.test(cccdTrimmed)) {
-      errs.customerCCCD = 'Số CCCD chỉ gồm các chữ số.';
-    } else if (cccdTrimmed.length !== 12) {
-      errs.customerCCCD = 'Số CCCD phải gồm đúng 12 chữ số.';
-    }
-
     if (Object.keys(errs).length > 0) {
       setFormErrors(errs);
       return;
@@ -933,7 +921,6 @@ const AIAssistantPage = () => {
         customerName: nameTrimmed,
         customerPhone: phoneTrimmed,
         customerBirthYear: yearNum,
-        customerCCCD: cccdTrimmed,
         customerEmail,
         paymentType: 'immediate',
         pointsUsed: isGuest ? 0 : pointsDiscountAmount,
@@ -1535,29 +1522,30 @@ const AIAssistantPage = () => {
                     </select>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                    <div className="ai-form-row">
-                      <label className="ai-form-label">Họ tên hành khách <span style={{ color: '#dc2626' }}>*</span></label>
-                      <input
-                        type="text"
-                        className="ai-form-input"
-                        placeholder="Nhập họ và tên"
-                        value={customerName}
-                        onChange={e => {
-                          setCustomerName(e.target.value);
-                          if (formErrors.customerName) setFormErrors(prev => ({ ...prev, customerName: '' }));
-                        }}
-                        style={{
-                          borderColor: formErrors.customerName ? '#dc2626' : undefined,
-                          backgroundColor: formErrors.customerName ? '#fff5f5' : undefined
-                        }}
-                      />
-                      {formErrors.customerName && (
-                        <div style={{ color: '#dc2626', fontSize: '0.72rem', marginTop: '3px', fontWeight: '500' }}>
-                          {formErrors.customerName}
-                        </div>
-                      )}
-                    </div>
+                  <div className="ai-form-row">
+                    <label className="ai-form-label">Họ tên hành khách <span style={{ color: '#dc2626' }}>*</span></label>
+                    <input
+                      type="text"
+                      className="ai-form-input"
+                      placeholder="Nhập họ và tên"
+                      value={customerName}
+                      onChange={e => {
+                        setCustomerName(e.target.value);
+                        if (formErrors.customerName) setFormErrors(prev => ({ ...prev, customerName: '' }));
+                      }}
+                      style={{
+                        borderColor: formErrors.customerName ? '#dc2626' : undefined,
+                        backgroundColor: formErrors.customerName ? '#fff5f5' : undefined
+                      }}
+                    />
+                    {formErrors.customerName && (
+                      <div style={{ color: '#dc2626', fontSize: '0.72rem', marginTop: '3px', fontWeight: '500' }}>
+                        {formErrors.customerName}
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1.25fr 0.75fr', gap: '8px' }}>
                     <div className="ai-form-row">
                       <label className="ai-form-label">Số điện thoại <span style={{ color: '#dc2626' }}>*</span></label>
                       <input
@@ -1580,9 +1568,6 @@ const AIAssistantPage = () => {
                         </div>
                       )}
                     </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                     <div className="ai-form-row">
                       <label className="ai-form-label">Năm sinh <span style={{ color: '#dc2626' }}>*</span></label>
                       <input
@@ -1602,28 +1587,6 @@ const AIAssistantPage = () => {
                       {formErrors.customerBirthYear && (
                         <div style={{ color: '#dc2626', fontSize: '0.72rem', marginTop: '3px', fontWeight: '500' }}>
                           {formErrors.customerBirthYear}
-                        </div>
-                      )}
-                    </div>
-                    <div className="ai-form-row">
-                      <label className="ai-form-label">Số CCCD <span style={{ color: '#dc2626' }}>*</span></label>
-                      <input
-                        type="text"
-                        className="ai-form-input"
-                        placeholder="Nhập số CCCD"
-                        value={customerCCCD}
-                        onChange={e => {
-                          setCustomerCCCD(e.target.value);
-                          if (formErrors.customerCCCD) setFormErrors(prev => ({ ...prev, customerCCCD: '' }));
-                        }}
-                        style={{
-                          borderColor: formErrors.customerCCCD ? '#dc2626' : undefined,
-                          backgroundColor: formErrors.customerCCCD ? '#fff5f5' : undefined
-                        }}
-                      />
-                      {formErrors.customerCCCD && (
-                        <div style={{ color: '#dc2626', fontSize: '0.72rem', marginTop: '3px', fontWeight: '500' }}>
-                          {formErrors.customerCCCD}
                         </div>
                       )}
                     </div>

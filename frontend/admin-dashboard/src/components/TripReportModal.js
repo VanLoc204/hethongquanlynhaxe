@@ -681,7 +681,6 @@ const TripReportModal = ({
                     <th style={{ width: '60px', textAlign: 'center' }}>Vị trí ghế</th>
                     <th>Họ và tên hành khách</th>
                     <th style={{ width: '95px' }}>Số điện thoại</th>
-                    <th style={{ width: '110px' }}>Số CCCD / ĐD</th>
                     <th>Điểm đón (Pickup)</th>
                     <th>Điểm trả (Dropoff)</th>
                     <th style={{ width: '70px', textAlign: 'center' }}>Giờ lên</th>
@@ -691,7 +690,7 @@ const TripReportModal = ({
                 <tbody>
                   {passengers.length === 0 ? (
                     <tr>
-                      <td colSpan={9} style={{ textAlign: 'center', padding: '1rem', fontStyle: 'italic', color: '#64748b' }}>
+                      <td colSpan={8} style={{ textAlign: 'center', padding: '1rem', fontStyle: 'italic', color: '#64748b' }}>
                         Chưa có dữ liệu hành khách đặt vé cho chuyến đi này
                       </td>
                     </tr>
@@ -704,7 +703,6 @@ const TripReportModal = ({
                         </td>
                         <td style={{ fontWeight: '700' }}>{p.customerName}</td>
                         <td>{p.customerPhone}</td>
-                        <td style={{ fontSize: '0.72rem' }}>{p.customerCCCD || '--'}</td>
                         <td style={{ fontSize: '0.75rem' }}>{p.pickup}</td>
                         <td style={{ fontSize: '0.75rem' }}>{p.dropoff}</td>
                         <td style={{ textAlign: 'center', fontSize: '0.72rem' }}>

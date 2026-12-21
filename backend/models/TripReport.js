@@ -58,7 +58,6 @@ const tripReportSchema = new mongoose.Schema(
         seats: [{ type: String }],
         customerName: { type: String, default: '' },
         customerPhone: { type: String, default: '' },
-        customerCCCD: { type: String, default: '' },
         pickup: { type: String, default: '' },
         dropoff: { type: String, default: '' },
         boarded: { type: Boolean, default: false },

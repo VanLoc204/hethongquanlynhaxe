@@ -42,10 +42,6 @@ const bookingSchema = new mongoose.Schema(
       type: Number,
       required: true
     },
-    customerCCCD: {
-      type: String,
-      required: true
-    },
     customerEmail: {
       type: String
     },
